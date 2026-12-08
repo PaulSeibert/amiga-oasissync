@@ -1,0 +1,16 @@
+{
+ "bytes": 1256976,
+ "files": 101,
+ "media": {
+  "ram": {
+   "oasis_kbs": 65.2,
+   "sync_kbs": 78.0,
+   "percent": 119.6
+  },
+  "work": {
+   "oasis_kbs": 94.6,
+   "sync_kbs": 105.5,
+   "percent": 111.5
+  }
+ }
+}

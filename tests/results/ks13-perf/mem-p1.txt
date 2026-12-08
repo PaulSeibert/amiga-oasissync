@@ -1,0 +1,1 @@
+chip 45704 fast 3240 total 48944

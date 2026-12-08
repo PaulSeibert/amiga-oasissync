@@ -8,6 +8,7 @@ tree (rN-tNN-tree.txt) and the SOURCE tree again (rN-tNN-src.txt: T04, the sourc
 change). Oasis's own "CMD TREE" is the dumper (path|size|protection|days/min/ticks|comment) and
 "CMD MEM" the memory probe. Redirection must follow the command name on 1.3.
 """
+import re
 import sys
 
 W = 'Work:os'
@@ -58,10 +59,61 @@ def perf():
     sys.stdout.write('\n'.join(L) + '\n')
 
 
+def t19():
+    """T19 bisection: AvailMem after every single stage (each stage alone), two rounds. The stages run
+    in an order where each first-use cost lands in exactly one stage: the OS commands first
+    (Rename, Delete, FileNote, Protect), then OasisSync alone, then its first copy, replace."""
+    T = W + '/t19'
+    L = ['failat 21', 'echo >%s/start.txt "boot ok"' % OUT]
+    n = [0]
+
+    def mem(label):
+        n[0] += 1
+        L.append('oasis >%s/t19-%02d-%s.txt CMD MEM' % (OUT, n[0], label))
+
+    mem('base')
+    mem('base-again')                       # does running oasis itself change AvailMem?
+    L.append('oasis >%s/t19-ram.txt CMD MAKEDIR RAM:t19' % OUT)
+    mem('ram-touched')
+    for r in (1, 2):
+        R = '%s/r%d' % (T, r)
+        L.append('rename %s/x1 %s/x2' % (R, R)); mem('r%d-os-rename' % r)
+        L.append('delete %s/x2' % R); mem('r%d-os-delete' % r)
+        L.append('filenote %s/x3 "a note"' % R); mem('r%d-os-filenote' % r)
+        L.append('protect %s/x3 rw' % R); mem('r%d-os-protect' % r)
+        L.append('oasissync >%s/t19-r%d-usage.txt' % (OUT, r)); mem('r%d-sync-usage' % r)
+        L.append('oasissync >%s/t19-r%d-empty.txt RUN %s/src0 %s/e' % (OUT, r, T, R)); mem('r%d-sync-run-empty' % r)
+        L.append('oasissync >%s/t19-r%d-one.txt RUN %s/src1 %s/o' % (OUT, r, T, R)); mem('r%d-sync-one-file' % r)
+        L.append('oasissync >%s/t19-r%d-again.txt RUN %s/src1 %s/o' % (OUT, r, T, R)); mem('r%d-sync-same-file-again' % r)
+        L.append('oasissync >%s/t19-r%d-replace.txt RUN %s/src1 %s/p' % (OUT, r, T, R)); mem('r%d-sync-replace-bak' % r)
+        L.append('oasissync >%s/t19-r%d-replace2.txt RUN %s/src1 %s/q' % (OUT, r, T, R)); mem('r%d-sync-replace-old-bak' % r)
+    mem('end')
+    L.append('echo >%s/done.txt "done"' % OUT)
+    sys.stdout.write('\n'.join(L) + '\n')
+
+
+def memeach(lines):
+    """insert an AvailMem dump after every command that touches the file system, so the stage that
+    loses memory can be named (T19 bisection of the real test sequence)"""
+    out, n = [], 0
+    for ln in lines:
+        out.append(ln)
+        w = ln.split()
+        if not w or w[0] in ('failat', 'echo'):
+            continue
+        m = re.search(r'>\S*/([^/ ]+?)\.txt', ln)
+        label = re.sub(r'[^a-z0-9-]', '-', (m.group(1) if m else ' '.join(w[:2])).lower())
+        n += 1
+        out.append('oasis >%s/t19-%03d-%s.txt CMD MEM' % (OUT, n, label))
+    return out
+
+
 def main():
     a = sys.argv[1:]
     if '--perf' in a:
         return perf()
+    if '--t19' in a:
+        return t19()
     tests = a[a.index('--tests') + 1].split(',') if '--tests' in a else list(TESTS)
     rounds = [int(x) for x in a[a.index('--rounds') + 1].split(',')] if '--rounds' in a else [1, 2]
     L = ['failat 21',
@@ -85,6 +137,8 @@ def main():
             L.append('oasis >%s/%s-src.txt CMD TREE %s/src' % (OUT, n, W))
         L.append('oasis >%s/mem-r%d.txt CMD MEM' % (OUT, r))
     L.append('echo >%s/done.txt "done"' % OUT)
+    if '--memeach' in a:
+        L = memeach(L)
     sys.stdout.write('\n'.join(L) + '\n')
 
 

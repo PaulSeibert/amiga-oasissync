@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make the OasisSync test fixture in the emulator's Work: folder (SPEC section 11).
 
-    mkfixture.py SHARE [--perf] [--icon FILE]
+    mkfixture.py SHARE [--perf] [--t19] [--icon FILE]
 
 Creates SHARE/os/ with
     src/            the source tree: planted dates, every size class the engine must handle
@@ -11,6 +11,8 @@ Creates SHARE/os/ with
                     states and the action the engine must take for every file of every test
 --perf additionally makes SHARE/os/perf/src (a throughput set: one 1 MB file and 100 small ones)
 and the empty targets SHARE/os/perf/a..d.
+
+--t19 additionally makes SHARE/os/t19 (tiny trees for the AvailMem bisection of T19).
 
 Dates are fixed so a kept date and a copied date are easy to tell apart. Comments and protection
 bits cannot be planted from the PC: the boot disk sets them with FileNote and Protect, and the
@@ -194,6 +196,19 @@ def main():
                 write(os.path.join(ps, 'd%d' % d, 'f%02d.dat' % i), det(n, 'p%d%d' % (d, i)), BASE + d * 100 + i)
         for k in 'abcd':
             os.makedirs(os.path.join(root, 'perf', k))
+    if '--t19' in argv:
+        t = os.path.join(root, 't19')
+        os.makedirs(os.path.join(t, 'src0'))                      # an empty source drawer
+        write(os.path.join(t, 'src1', 'a.txt'), text('one file\n', 1000), BASE)
+        for rd in (1, 2):
+            r = os.path.join(t, 'r%d' % rd)
+            for d in ('e', 'o'):
+                os.makedirs(os.path.join(r, d))
+            write(os.path.join(r, 'p', 'a.txt'), text('older\n', 1000), BASE - 10)
+            write(os.path.join(r, 'q', 'a.txt'), text('older\n', 1000), BASE - 10)
+            write(os.path.join(r, 'q', 'a.txt.bak'), text('bak\n', 50), BASE - 99)
+            write(os.path.join(r, 'x1'), b'rename me\n', BASE)
+            write(os.path.join(r, 'x3'), b'note me\n', BASE)
     json.dump(man, open(os.path.join(root, 'manifest.json'), 'w'), indent=1, sort_keys=True)
     print('fixture: %d source files in %s' % (len(files), src))
 

@@ -1,0 +1,82 @@
+Short:        Background one-way folder mirror daemon
+Author:       Paul Seibert (Desert Palms Software)
+Uploader:     Paul Seibert <your@email.here>
+Type:         util/dir
+Version:      1.0
+Architecture: m68k-amigaos >= 1.3
+Distribution: Aminet
+Requires:     Nothing extra. Any Amiga, 512K is plenty. (LhA for snapshots.)
+
+OasisSync 1.0 - (c) 2026 Desert Palms Software. Written by Paul Seibert.
+Freeware.
+
+OasisSync keeps one drawer up to date from another, quietly, in the
+background. Point it at a source and a target (a games drawer and a USB
+stick, a work drawer and a floppy) and it copies what is new or newer,
+and nothing else. It is a companion to the Oasis file manager and works
+from the CLI, from Workbench, or from Oasis's menu. It is written in C
+for AmigaOS 1.3 (V33) and runs unchanged on 2.x and 3.x.
+
+What it does
+------------
+
+ * One-way mirror jobs: SOURCE -> TARGET, run on a timer or on request.
+ * Copies new and newer files. If the target is newer, it is left alone
+   and reported as a conflict. The source is never written to.
+ * Never deletes unless you give a job the PRUNE keyword, and then a
+   safety limit stops it removing more than a set share of the target.
+ * Safe copies: written under a temporary name, checked, then put in
+   place, so an abort or a full disk leaves no half-written file.
+   Dates, protection bits and filenotes are kept; icons travel along.
+ * Idempotent: running a job twice changes nothing the second time.
+ * A missing volume (an unplugged stick) skips the job and tries again
+   later. No "insert volume" requester can freeze it.
+ * Sleeps while idle: it waits on a timer and a command port and uses
+   no CPU between jobs.
+ * Optional snapshot: after a job it can pack the target with your own
+   LhA. LhA is separate shareware and is not included.
+
+Commands
+--------
+
+ OasisSync START          run as the daemon (Run >NIL: OasisSync START)
+ OasisSync NOW [job]      run a job now (in the daemon, or once alone)
+ OasisSync DRY [job]      show what would happen, change nothing
+ OasisSync STATUS, PAUSE, RESUME, ABORT, RELOAD, STOP
+
+Settings go in S:OasisSync.prefs (see the example in the archive).
+
+Technical notes
+---------------
+
+ * Works through AmigaDOS (Examine/ExNext, Open/Read/Write), so it
+   serves any filesystem that has a handler, but it has no FAT handler
+   of its own: a FAT USB stick needs CrossDOS or FAT95.
+ * One buffer, allocated once at start. Resident size: @@MEASURE@@ KB.
+ * Built with GCC 6.5 (bebbo's amiga-gcc) and vasm for the 68000.
+ * Tested on Kickstart 1.3 (A500, OCS) and Kickstart 3.1 under WinUAE.
+   Not tested on real hardware, and not on a real FAT stick.
+
+History
+-------
+
+ 1.0 (@@DATE@@)  First release.
+
+Copyright and distribution
+--------------------------
+
+OasisSync is (c) 2026 Desert Palms Software, written by Paul Seibert.
+
+OasisSync is freeware. You may use it for free and copy it freely, as
+long as the archive is passed on complete and unchanged and no money is
+charged for it beyond the cost of the media. It may be put on Aminet,
+cover disks and CD-ROM collections.
+
+OasisSync is provided "as is", without warranty of any kind. Use it at
+your own risk, and keep a second copy of anything you cannot replace.
+
+Source code: https://github.com/PaulSeibert/amiga-oasissync
+
+Desert Palms Software makes new software for classic Amiga computers.
+
+[DRAFT: delete this line, fill every @@ marker, then release.sh will run]

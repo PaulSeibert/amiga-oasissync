@@ -1,0 +1,10 @@
+; OasisSync.prefs - copy to S:OasisSync.prefs. ';' starts a comment.
+; One JOB per line; EXCLUDE lines apply to the JOB above them.
+JOB "Games" SOURCE "DH0:Games" TARGET "USB0:Games" EVERY 30
+EXCLUDE #?.tmp
+EXCLUDE #?.bak
+JOB "Work" SOURCE "DH0:Work" TARGET "DF1:" EVERY 120
+LOG "RAM:OasisSync.log"
+BUFFER 32
+TOLERANCE 2
+PRIORITY -5

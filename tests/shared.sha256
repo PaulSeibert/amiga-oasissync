@@ -1,0 +1,10 @@
+# Files copied unchanged from Oasis (same author). Origin: github.com/PaulSeibert/amiga-oasis,
+# ~/amiga-sw/oasis, commit b787858f384ee23931cc33664656ea3ef59a40e3, src/<file>. Copied 8.12.2026.
+# util.c/util.h (string helpers, RawDoFmt formatting) are needed by dos13.c, so they travel too.
+# checksum (sha256)                                                  file
+71b6c10eac9801a489331e07d93a408b1db34149a93e83d687859bae0b9cd3cf  dos13.c
+4b24654670c4e650e1d058b5ee073c8a28d38a3c93fb4bf70cca20f72d15c8c0  dos13.h
+c288819d48c937824edfe9e4911a3fb4996023466087565d12da79a059442847  match.c
+ee5eeb7dce5cf1e78e1372169c09b1f354543f3f1bb6388ce25b9fbb32c74291  match.h
+1caeaf31105d7f88bd43e62b52589334018a545dc63d1b65efd82a045df71f68  util.c
+86ee8a2b3c8fc6a9398da562f9facf24d2deb9d9f34ffbb73a445f6ea4721afd  util.h

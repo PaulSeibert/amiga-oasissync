@@ -1,0 +1,130 @@
+== OasisSync checks, ks13, tests t01,t02,t03,t05,t06,t10, rounds 1,2
+PASS boot disk started
+PASS source baseline dump lists the fixture
+PASS test script ran to the end
+FAIL r1 T01 run output has a summary line
+FAIL r1 T01 counts -- got {'seen': -1, 'copied': -1, 'replaced': -1, 'skipped': -1, 'conflicts': -1, 'badnames': -1, 'errors': -1} want {'seen': 30, 'copied': 28, 'replaced': 0, 'skipped': 0, 'conflicts': 0, 'badnames': 2, 'errors': 0}
+FAIL r1 T01 events -- missing [('big.bin', 'COPY'), ('buf32k+1.bin', 'COPY'), ('buf32k-1.bin', 'COPY'), ('buf32k.bin', 'COPY')]; unexpected []
+PASS r1 T01 no ERROR lines
+FAIL r1 T01 target files (bytes, dates, Amiga size/protection/date/filenote) -- missing big.bin; missing buf32k+1.bin; missing buf32k-1.bin; missing buf32k.bin; missing buf64k.bin; missing d8/a/b/c/d/e/f.txt
+PASS r1 T01 backups (.bak kept when the name fits 30 characters)
+PASS r1 T01 leftovers cleaned up
+PASS r1 T01 no stray files on the target
+FAIL r1 T01 drawers created -- d8, d8/a, d8/a/b, d8/a/b/c, d8/a/b/c/d, d8/a/b/c/d/e, d8/a/b/c/d/e/f, d8/a/b/c/d/e/f/g, d8/a/b/c/d/e/f/g/h, names, reserved, sub, sub/deeper
+PASS r1 T01 drawer dates copied
+PASS r1 T01 T04 source dump unchanged
+FAIL r1 T02 run output has a summary line
+FAIL r1 T02 counts -- got {'seen': -1, 'copied': -1, 'replaced': -1, 'skipped': -1, 'conflicts': -1, 'badnames': -1, 'errors': -1} want {'seen': 30, 'copied': 0, 'replaced': 0, 'skipped': 28, 'conflicts': 0, 'badnames': 2, 'errors': 0}
+FAIL r1 T02 events -- missing [('names/nnnnnnnnnnnnnnnnnnnnnnnnnnn.tx', 'BADNAME'), ('names/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnn', 'BADNAME')]; unexpected []
+PASS r1 T02 no ERROR lines
+PASS r1 T02 target files (bytes, dates, Amiga size/protection/date/filenote)
+PASS r1 T02 no stray files on the target
+FAIL r1 T02 drawers created -- d8, d8/a, d8/a/b, d8/a/b/c, d8/a/b/c/d, d8/a/b/c/d/e, d8/a/b/c/d/e/f, d8/a/b/c/d/e/f/g, d8/a/b/c/d/e/f/g/h, names, reserved, sub, sub/deeper
+PASS r1 T02 T04 source dump unchanged
+FAIL r1 T03 run output has a summary line
+FAIL r1 T03 counts -- got {'seen': -1, 'copied': -1, 'replaced': -1, 'skipped': -1, 'conflicts': -1, 'badnames': -1, 'errors': -1} want {'seen': 30, 'copied': 16, 'replaced': 8, 'skipped': 3, 'conflicts': 1, 'badnames': 2, 'errors': 0}
+FAIL r1 T03 events -- missing [('buf32k+1.bin', 'COPY'), ('buf32k-1.bin', 'COPY'), ('buf32k.bin', 'COPY'), ('buf64k.bin', 'COPY')]; unexpected []
+PASS r1 T03 no ERROR lines
+FAIL r1 T03 target files (bytes, dates, Amiga size/protection/date/filenote) -- missing buf32k+1.bin; missing buf32k-1.bin; missing buf32k.bin; missing buf64k.bin; missing d8/a/b/c/d/e/f.txt; missing d8/a/b/c/d/e/f/f.txt
+FAIL r1 T03 backups (.bak kept when the name fits 30 characters) -- no backup empty.dat.bak; no backup locked.txt.bak; no backup names/nnnnnnnnnnnnnnnnnnnnnn.txt.bak; backup sub/a.txt.bak is not the old file; no backup sub/deeper/b.txt.bak; no backup tool.info.bak
+PASS r1 T03 leftovers cleaned up
+PASS r1 T03 no stray files on the target
+FAIL r1 T03 drawers created -- d8, d8/a, d8/a/b, d8/a/b/c, d8/a/b/c/d, d8/a/b/c/d/e, d8/a/b/c/d/e/f, d8/a/b/c/d/e/f/g, d8/a/b/c/d/e/f/g/h, reserved
+PASS r1 T03 T04 source dump unchanged
+FAIL r1 T05 run output has a summary line
+FAIL r1 T05 counts -- got {'seen': -1, 'copied': -1, 'replaced': -1, 'skipped': -1, 'conflicts': -1, 'badnames': -1, 'errors': -1} want {'seen': 30, 'copied': 27, 'replaced': 0, 'skipped': 1, 'conflicts': 0, 'badnames': 2, 'errors': 0}
+FAIL r1 T05 events -- missing [('big.bin', 'COPY'), ('buf32k+1.bin', 'COPY'), ('buf32k-1.bin', 'COPY'), ('buf32k.bin', 'COPY')]; unexpected []
+PASS r1 T05 no ERROR lines
+FAIL r1 T05 target files (bytes, dates, Amiga size/protection/date/filenote) -- missing big.bin; missing buf32k+1.bin; missing buf32k-1.bin; missing buf32k.bin; missing buf64k.bin; missing d8/a/b/c/d/e/f.txt
+PASS r1 T05 backups (.bak kept when the name fits 30 characters)
+PASS r1 T05 leftovers cleaned up
+PASS r1 T05 no stray files on the target
+FAIL r1 T05 drawers created -- d8, d8/a, d8/a/b, d8/a/b/c, d8/a/b/c/d, d8/a/b/c/d/e, d8/a/b/c/d/e/f, d8/a/b/c/d/e/f/g, d8/a/b/c/d/e/f/g/h, names, reserved, sub/deeper
+PASS r1 T05 T04 source dump unchanged
+FAIL r1 T06 run output has a summary line
+FAIL r1 T06 counts -- got {'seen': -1, 'copied': -1, 'replaced': -1, 'skipped': -1, 'conflicts': -1, 'badnames': -1, 'errors': -1} want {'seen': 5, 'copied': 3, 'replaced': 0, 'skipped': 0, 'conflicts': 0, 'badnames': 2, 'errors': 0}
+FAIL r1 T06 events -- missing [('nnnnnnnnnnnnnnnnnnnnnn.txt', 'COPY'), ('nnnnnnnnnnnnnnnnnnnnnnn.txt', 'COPY'), ('nnnnnnnnnnnnnnnnnnnnnnnnnn.txt', 'COPY'), ('nnnnnnnnnnnnnnnnnnnnnnnnnnn.tx', 'BADNAME')]; unexpected []
+PASS r1 T06 no ERROR lines
+FAIL r1 T06 target files (bytes, dates, Amiga size/protection/date/filenote) -- missing nnnnnnnnnnnnnnnnnnnnnn.txt; missing nnnnnnnnnnnnnnnnnnnnnnn.txt; missing nnnnnnnnnnnnnnnnnnnnnnnnnn.txt
+PASS r1 T06 backups (.bak kept when the name fits 30 characters)
+PASS r1 T06 leftovers cleaned up
+PASS r1 T06 no stray files on the target
+PASS r1 T06 drawers created
+PASS r1 T06 drawer dates copied
+PASS r1 T06 T04 source dump unchanged
+FAIL r1 T10 run output has a summary line
+FAIL r1 T10 counts -- got {'seen': -1, 'copied': -1, 'replaced': -1, 'skipped': -1, 'conflicts': -1, 'badnames': -1, 'errors': -1} want {'seen': 30, 'copied': 26, 'replaced': 1, 'skipped': 1, 'conflicts': 0, 'badnames': 2, 'errors': 0}
+FAIL r1 T10 events -- missing [('big.bin', 'COPY'), ('buf32k+1.bin', 'COPY'), ('buf32k-1.bin', 'COPY'), ('buf32k.bin', 'COPY')]; unexpected []
+PASS r1 T10 no ERROR lines
+FAIL r1 T10 target files (bytes, dates, Amiga size/protection/date/filenote) -- missing big.bin; missing buf32k+1.bin; missing buf32k-1.bin; missing buf32k.bin; missing buf64k.bin; missing d8/a/b/c/d/e/f.txt
+FAIL r1 T10 backups (.bak kept when the name fits 30 characters) -- no backup sub/a.txt.bak
+FAIL r1 T10 leftovers cleaned up -- ~osync.tmp, sub/~osync.old, sub/deeper/~osync.tmp, d8/a/~osync.old
+FAIL r1 T10 no stray files on the target -- d8/a/~osync.old, sub/deeper/~osync.tmp, sub/~osync.old, ~osync.tmp
+FAIL r1 T10 drawers created -- d8/a/b, d8/a/b/c, d8/a/b/c/d, d8/a/b/c/d/e, d8/a/b/c/d/e/f, d8/a/b/c/d/e/f/g, d8/a/b/c/d/e/f/g/h, names, reserved
+PASS r1 T10 T04 source dump unchanged
+FAIL r1 T02 target dump identical after the re-run (no date changed)
+FAIL r2 T01 run output has a summary line
+FAIL r2 T01 counts -- got {'seen': -1, 'copied': -1, 'replaced': -1, 'skipped': -1, 'conflicts': -1, 'badnames': -1, 'errors': -1} want {'seen': 30, 'copied': 28, 'replaced': 0, 'skipped': 0, 'conflicts': 0, 'badnames': 2, 'errors': 0}
+FAIL r2 T01 events -- missing [('big.bin', 'COPY'), ('buf32k+1.bin', 'COPY'), ('buf32k-1.bin', 'COPY'), ('buf32k.bin', 'COPY')]; unexpected []
+PASS r2 T01 no ERROR lines
+FAIL r2 T01 target files (bytes, dates, Amiga size/protection/date/filenote) -- missing big.bin; missing buf32k+1.bin; missing buf32k-1.bin; missing buf32k.bin; missing buf64k.bin; missing d8/a/b/c/d/e/f.txt
+PASS r2 T01 backups (.bak kept when the name fits 30 characters)
+PASS r2 T01 leftovers cleaned up
+PASS r2 T01 no stray files on the target
+FAIL r2 T01 drawers created -- d8, d8/a, d8/a/b, d8/a/b/c, d8/a/b/c/d, d8/a/b/c/d/e, d8/a/b/c/d/e/f, d8/a/b/c/d/e/f/g, d8/a/b/c/d/e/f/g/h, names, reserved, sub, sub/deeper
+PASS r2 T01 drawer dates copied
+PASS r2 T01 T04 source dump unchanged
+FAIL r2 T02 run output has a summary line
+FAIL r2 T02 counts -- got {'seen': -1, 'copied': -1, 'replaced': -1, 'skipped': -1, 'conflicts': -1, 'badnames': -1, 'errors': -1} want {'seen': 30, 'copied': 0, 'replaced': 0, 'skipped': 28, 'conflicts': 0, 'badnames': 2, 'errors': 0}
+FAIL r2 T02 events -- missing [('names/nnnnnnnnnnnnnnnnnnnnnnnnnnn.tx', 'BADNAME'), ('names/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnn', 'BADNAME')]; unexpected []
+PASS r2 T02 no ERROR lines
+PASS r2 T02 target files (bytes, dates, Amiga size/protection/date/filenote)
+PASS r2 T02 no stray files on the target
+FAIL r2 T02 drawers created -- d8, d8/a, d8/a/b, d8/a/b/c, d8/a/b/c/d, d8/a/b/c/d/e, d8/a/b/c/d/e/f, d8/a/b/c/d/e/f/g, d8/a/b/c/d/e/f/g/h, names, reserved, sub, sub/deeper
+PASS r2 T02 T04 source dump unchanged
+FAIL r2 T03 run output has a summary line
+FAIL r2 T03 counts -- got {'seen': -1, 'copied': -1, 'replaced': -1, 'skipped': -1, 'conflicts': -1, 'badnames': -1, 'errors': -1} want {'seen': 30, 'copied': 16, 'replaced': 8, 'skipped': 3, 'conflicts': 1, 'badnames': 2, 'errors': 0}
+FAIL r2 T03 events -- missing [('buf32k+1.bin', 'COPY'), ('buf32k-1.bin', 'COPY'), ('buf32k.bin', 'COPY'), ('buf64k.bin', 'COPY')]; unexpected []
+PASS r2 T03 no ERROR lines
+FAIL r2 T03 target files (bytes, dates, Amiga size/protection/date/filenote) -- missing buf32k+1.bin; missing buf32k-1.bin; missing buf32k.bin; missing buf64k.bin; missing d8/a/b/c/d/e/f.txt; missing d8/a/b/c/d/e/f/f.txt
+FAIL r2 T03 backups (.bak kept when the name fits 30 characters) -- no backup empty.dat.bak; no backup locked.txt.bak; no backup names/nnnnnnnnnnnnnnnnnnnnnn.txt.bak; backup sub/a.txt.bak is not the old file; no backup sub/deeper/b.txt.bak; no backup tool.info.bak
+PASS r2 T03 leftovers cleaned up
+PASS r2 T03 no stray files on the target
+FAIL r2 T03 drawers created -- d8, d8/a, d8/a/b, d8/a/b/c, d8/a/b/c/d, d8/a/b/c/d/e, d8/a/b/c/d/e/f, d8/a/b/c/d/e/f/g, d8/a/b/c/d/e/f/g/h, reserved
+PASS r2 T03 T04 source dump unchanged
+FAIL r2 T05 run output has a summary line
+FAIL r2 T05 counts -- got {'seen': -1, 'copied': -1, 'replaced': -1, 'skipped': -1, 'conflicts': -1, 'badnames': -1, 'errors': -1} want {'seen': 30, 'copied': 27, 'replaced': 0, 'skipped': 1, 'conflicts': 0, 'badnames': 2, 'errors': 0}
+FAIL r2 T05 events -- missing [('big.bin', 'COPY'), ('buf32k+1.bin', 'COPY'), ('buf32k-1.bin', 'COPY'), ('buf32k.bin', 'COPY')]; unexpected []
+PASS r2 T05 no ERROR lines
+FAIL r2 T05 target files (bytes, dates, Amiga size/protection/date/filenote) -- missing big.bin; missing buf32k+1.bin; missing buf32k-1.bin; missing buf32k.bin; missing buf64k.bin; missing d8/a/b/c/d/e/f.txt
+PASS r2 T05 backups (.bak kept when the name fits 30 characters)
+PASS r2 T05 leftovers cleaned up
+PASS r2 T05 no stray files on the target
+FAIL r2 T05 drawers created -- d8, d8/a, d8/a/b, d8/a/b/c, d8/a/b/c/d, d8/a/b/c/d/e, d8/a/b/c/d/e/f, d8/a/b/c/d/e/f/g, d8/a/b/c/d/e/f/g/h, names, reserved, sub/deeper
+PASS r2 T05 T04 source dump unchanged
+FAIL r2 T06 run output has a summary line
+FAIL r2 T06 counts -- got {'seen': -1, 'copied': -1, 'replaced': -1, 'skipped': -1, 'conflicts': -1, 'badnames': -1, 'errors': -1} want {'seen': 5, 'copied': 3, 'replaced': 0, 'skipped': 0, 'conflicts': 0, 'badnames': 2, 'errors': 0}
+FAIL r2 T06 events -- missing [('nnnnnnnnnnnnnnnnnnnnnn.txt', 'COPY'), ('nnnnnnnnnnnnnnnnnnnnnnn.txt', 'COPY'), ('nnnnnnnnnnnnnnnnnnnnnnnnnn.txt', 'COPY'), ('nnnnnnnnnnnnnnnnnnnnnnnnnnn.tx', 'BADNAME')]; unexpected []
+PASS r2 T06 no ERROR lines
+FAIL r2 T06 target files (bytes, dates, Amiga size/protection/date/filenote) -- missing nnnnnnnnnnnnnnnnnnnnnn.txt; missing nnnnnnnnnnnnnnnnnnnnnnn.txt; missing nnnnnnnnnnnnnnnnnnnnnnnnnn.txt
+PASS r2 T06 backups (.bak kept when the name fits 30 characters)
+PASS r2 T06 leftovers cleaned up
+PASS r2 T06 no stray files on the target
+PASS r2 T06 drawers created
+PASS r2 T06 drawer dates copied
+PASS r2 T06 T04 source dump unchanged
+FAIL r2 T10 run output has a summary line
+FAIL r2 T10 counts -- got {'seen': -1, 'copied': -1, 'replaced': -1, 'skipped': -1, 'conflicts': -1, 'badnames': -1, 'errors': -1} want {'seen': 30, 'copied': 26, 'replaced': 1, 'skipped': 1, 'conflicts': 0, 'badnames': 2, 'errors': 0}
+FAIL r2 T10 events -- missing [('big.bin', 'COPY'), ('buf32k+1.bin', 'COPY'), ('buf32k-1.bin', 'COPY'), ('buf32k.bin', 'COPY')]; unexpected []
+PASS r2 T10 no ERROR lines
+FAIL r2 T10 target files (bytes, dates, Amiga size/protection/date/filenote) -- missing big.bin; missing buf32k+1.bin; missing buf32k-1.bin; missing buf32k.bin; missing buf64k.bin; missing d8/a/b/c/d/e/f.txt
+FAIL r2 T10 backups (.bak kept when the name fits 30 characters) -- no backup sub/a.txt.bak
+FAIL r2 T10 leftovers cleaned up -- ~osync.tmp, sub/~osync.old, sub/deeper/~osync.tmp, d8/a/~osync.old
+FAIL r2 T10 no stray files on the target -- d8/a/~osync.old, sub/deeper/~osync.tmp, sub/~osync.old, ~osync.tmp
+FAIL r2 T10 drawers created -- d8/a/b, d8/a/b/c, d8/a/b/c/d, d8/a/b/c/d/e, d8/a/b/c/d/e/f, d8/a/b/c/d/e/f/g, d8/a/b/c/d/e/f/g/h, names, reserved
+PASS r2 T10 T04 source dump unchanged
+FAIL r2 T02 target dump identical after the re-run (no date changed)
+PASS T04 source tree byte- and date-identical to the fixture (31 files)
+INFO AvailMem after round 1: {'chip': 439344, 'fast': 336248, 'total': 775592}, after round 2: {'chip': 439344, 'fast': 336248, 'total': 775592}
+PASS T19 AvailMem unchanged by the second round
+66 FAILED

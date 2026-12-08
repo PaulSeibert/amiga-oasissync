@@ -1,0 +1,9 @@
+d8|(dir)|---arwed|17873/812/2895|
+d8/a|(dir)|---arwed|17873/812/2899|
+d8/a/f.txt|104|----rwed|8434/254/2900|
+d8/a/~osync.old|60|----rwed|8434/245/300|
+sub|(dir)|---arwed|17873/812/2891|
+sub/deeper|(dir)|---arwed|17873/812/2891|
+sub/deeper/~osync.tmp|100|----rwed|8434/245/300|
+sub/~osync.old|500|----rwed|8434/250/2500|
+~osync.tmp|100|----rwed|8434/245/300|

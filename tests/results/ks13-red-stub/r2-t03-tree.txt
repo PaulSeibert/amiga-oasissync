@@ -1,0 +1,17 @@
+big.bin|307323|----rwed|8434/245/2250|
+empty.dat|0|----rwed|8434/246/850|
+extra.txt|19|----rwed|8434/245/550|
+locked.txt|400|----rw--|8434/251/2150|
+names|(dir)|---arwed|17873/812/2877|
+names/nnnnnnnnnnnnnnnnnnnnnn.txt|176|----rwed|8434/259/2200|
+names/nnnnnnnnnnnnnnnnnnnnnnn.txt|177|----rwed|8434/260/1050|
+names/nnnnnnnnnnnnnnnnnnnnnnnnnn.txt|180|----rwed|8434/260/2900|
+readme.txt|2000|----rwed|8434/245/300|
+sub|(dir)|---arwed|17873/812/2844|
+sub/a.txt|500|----rwed|8434/252/1000|
+sub/a.txt.bak|77|----rwed|8434/228/1350|
+sub/deeper|(dir)|---arwed|17873/812/2849|
+sub/deeper/b.txt|333|----rwed|8434/253/350|
+sub/deeper/c.bin|10240|----rwed|8434/253/2700|
+tool|5004|----rwed|8434/249/1150|
+tool.info|234|----rwed|8434/249/2950|

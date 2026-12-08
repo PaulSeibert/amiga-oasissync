@@ -124,7 +124,7 @@ folder and RAM: are not a floppy.
 `mkfixture.py` makes the source (31 files, sizes 0 / 32767 / 32768 / 32769 / 65536 / 300 KB, icon pairs,
 names of 26, 27, 30, 31 and 40 characters, drawers 9 deep, a reserved name) and per round and test a
 planted target (`manifest.json`). `testsync.sh` builds the boot disk, runs one emulator job under
-`~/claude-tmp/emu.lock`, then `checksync.py` compares everything on the PC: the events and counts the
+the shared emulator lock file (`EMU_LOCK`), then `checksync.py` compares everything on the PC: the events and counts the
 engine printed, bytes and dates of every target file on the host, size / protection / exact DateStamp /
 filenote from Oasis's `CMD TREE` dump on the Amiga side, no stray files, backups, leftovers, and T04:
 the source dump after EVERY test equals the baseline, and at the end the source is byte- and

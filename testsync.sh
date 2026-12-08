@@ -33,7 +33,7 @@ SHARE=${OSYNC_SHARE:-/mnt/j/amiga/share}
 PLAY=${OSYNC_PLAY:-/mnt/j/amiga/play/oasissync}
 WB13_ADF=${WB13_ADF:-"/mnt/j/amiga/disks/Workbench v1.3.3 rev 34.34 (1990)(Commodore)(A500-A2000)(Disk 1 of 2)(Workbench).adf"}
 OASIS_BIN=${OASIS_BIN:-$HOME/amiga-sw/oasis/build/oasis}
-LOCK=${EMU_LOCK:-$HOME/claude-tmp/emu.lock}
+LOCK=${EMU_LOCK:?set EMU_LOCK to the shared emulator lock file (one emulator job at a time, always under flock)}
 case "$SUITE" in
   m0)   TESTS=t01; ROUNDS=1; TAG=$KICK-m0 ;;
   full) TESTS=t01,t02,t03,t05,t06,t10; ROUNDS=1,2,3; TAG=$KICK ;;

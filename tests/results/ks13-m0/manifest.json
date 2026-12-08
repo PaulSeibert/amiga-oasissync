@@ -1,0 +1,488 @@
+{
+ "base": 981201906,
+ "comments": {
+  "readme.txt": "Read me first",
+  "sub": "A drawer comment",
+  "sub/a.txt": "Keep the note"
+ },
+ "dirs": {
+  "": 981501906,
+  "d8": 981402027,
+  "d8/a": 981401983,
+  "d8/a/b": 981401972,
+  "d8/a/b/c": 981401961,
+  "d8/a/b/c/d": 981401950,
+  "d8/a/b/c/d/e": 981401939,
+  "d8/a/b/c/d/e/f": 981401928,
+  "d8/a/b/c/d/e/f/g": 981401917,
+  "d8/a/b/c/d/e/f/g/h": 981401906,
+  "names": 981402016,
+  "reserved": 981402038,
+  "sub": 981402005,
+  "sub/deeper": 981401994
+ },
+ "files": {
+  "big.bin": {
+   "mtime": 981201943,
+   "sha": "535b91dfafb1df3dd63df80af604b2abbf8e81fe68b732cfbe48d08e73defd50",
+   "size": 307323
+  },
+  "buf32k+1.bin": {
+   "mtime": 981202091,
+   "sha": "69dff816f4d1fe5eaa841fdf2edbc9ece7dbd0223c24fd1fbee06372bcfd8154",
+   "size": 32769
+  },
+  "buf32k-1.bin": {
+   "mtime": 981202054,
+   "sha": "cd4ecae80ee3b8719b9e34b0b9588b2e552230589247bd4291af3a173b8040ec",
+   "size": 32767
+  },
+  "buf32k.bin": {
+   "mtime": 981202017,
+   "sha": "c8c1925abe641895a47731a683f7e5a4109a20503dacc11b6323984048a18f54",
+   "size": 32768
+  },
+  "buf64k.bin": {
+   "mtime": 981202128,
+   "sha": "e01f2475357d84bc1a3bb550103f1a761c986b46ec81fbfdb1efc9dca8205c1b",
+   "size": 65536
+  },
+  "d8/a/b/c/d/e/f.txt": {
+   "mtime": 981202646,
+   "sha": "b845cff8f5b0bbdf5f305b44c6f9184a1b2eeea6cbb893ed8cf69a1c9ff2c65c",
+   "size": 112
+  },
+  "d8/a/b/c/d/e/f/f.txt": {
+   "mtime": 981202683,
+   "sha": "3cfa1ecfd2a7857e779cd37964121a5b9d810f3333cfdc4fcc2fa49bcb9767db",
+   "size": 114
+  },
+  "d8/a/b/c/d/e/f/g/f.txt": {
+   "mtime": 981202720,
+   "sha": "70201c7ebed82cb156c6671e47e25394f7171c690d3216fb9e6e810e05e2bf77",
+   "size": 116
+  },
+  "d8/a/b/c/d/e/f/g/h/leaf.txt": {
+   "mtime": 981202757,
+   "sha": "82465e9b1c82b9655d39de6418868237cd99d6e3cf1fa336b2b7ee50d76f71ec",
+   "size": 160
+  },
+  "d8/a/b/c/d/f.txt": {
+   "mtime": 981202609,
+   "sha": "7ff44239606537df62d64926f02f81bf579e930174649bbde1ceecbb6e2796c1",
+   "size": 110
+  },
+  "d8/a/b/c/f.txt": {
+   "mtime": 981202572,
+   "sha": "0a78b81e8c9f4684230f81db018f33cddf9d8de1e1bab59814762df6169b910a",
+   "size": 108
+  },
+  "d8/a/b/f.txt": {
+   "mtime": 981202535,
+   "sha": "790173e0db57971ff166ccf600bd2fc8a449c9ff1ccae32c7626c1f5fce0f41d",
+   "size": 106
+  },
+  "d8/a/f.txt": {
+   "mtime": 981202498,
+   "sha": "14e0f1d11d3de0b00e8f3fb9a08fac984ca1756cd0d65120c2fdd3dc209737c0",
+   "size": 104
+  },
+  "d8/f.txt": {
+   "mtime": 981202461,
+   "sha": "d990c6d4093ca2aeaa3ccaa18ba6a49aa87af1e81a1ae232d5bd27367dbd3ea2",
+   "size": 102
+  },
+  "empty.dat": {
+   "mtime": 981201980,
+   "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "size": 0
+  },
+  "locked.txt": {
+   "mtime": 981202313,
+   "sha": "3a1dcb2c36efddc98c9cee11b22bd7ed1a6c0f47a5d9072f5e492f244f9360c6",
+   "size": 400
+  },
+  "names/nnnnnnnnnnnnnnnnnnnnnn.txt": {
+   "mtime": 981202794,
+   "sha": "d721a7b558ec969a5b266ede4742fd6af3e4413b8f5a5519fb8d1a0c75f24245",
+   "size": 176
+  },
+  "names/nnnnnnnnnnnnnnnnnnnnnnn.txt": {
+   "mtime": 981202831,
+   "sha": "88be55b64e4a23df2d90609f5cfd2290efc7a01460546762bf6c70b9b1a2dad9",
+   "size": 177
+  },
+  "names/nnnnnnnnnnnnnnnnnnnnnnnnnn.txt": {
+   "mtime": 981202868,
+   "sha": "9090ec94e87cc2c855c2a999fa2485844f474cf2452875322b76c0208f99e6f5",
+   "size": 180
+  },
+  "names/nnnnnnnnnnnnnnnnnnnnnnnnnnn.txt": {
+   "mtime": 981202905,
+   "sha": "eedc226b233da92d704d069eb16f7572e87844d0e110273733e4bbeb531f9074",
+   "size": 181
+  },
+  "names/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt": {
+   "mtime": 981202942,
+   "sha": "416e42717acfb9f5afc809e3a2a0b0142f14dc867db91b680783b68ff23f6dd9",
+   "size": 190
+  },
+  "readme.txt": {
+   "mtime": 981201906,
+   "sha": "0087c1944afb4af09daa2e388158021c3eb03b920b5b3dace9b63c0bede87d20",
+   "size": 2000
+  },
+  "reserved/normal.txt": {
+   "mtime": 981203016,
+   "sha": "e17038111e7d583da4601969f30f8e3dce55d1db4b083b1624846c33869f8ff5",
+   "size": 90
+  },
+  "reserved/~osync.tmp": {
+   "mtime": 981202979,
+   "sha": "38b57e24dc02f68f46341f0b5914792a65d2188161b60d7a5dcb1687649f922a",
+   "size": 80
+  },
+  "sub.info": {
+   "mtime": 981202239,
+   "sha": "c899fa144a23964a995b0a745a1aff4b5e9e9b084b8fe2055d17511782520490",
+   "size": 234
+  },
+  "sub/a.txt": {
+   "mtime": 981202350,
+   "sha": "e311fef31171d413817adb6b6c91b94d97832ad354cf87397e7e1401592b6d43",
+   "size": 500
+  },
+  "sub/deeper/b.txt": {
+   "mtime": 981202387,
+   "sha": "bf6e118d37702a1bc2556151eacddc916c8f59bc3a9ef3dc2e8a2ef0abdd6e19",
+   "size": 200
+  },
+  "sub/deeper/c.bin": {
+   "mtime": 981202424,
+   "sha": "e96760a87768717bcebcfd25ddc7d46b4dbc95a4b0014def080c08539f7d90d0",
+   "size": 10240
+  },
+  "tool": {
+   "mtime": 981202165,
+   "sha": "15c1dbcfc09020d905b83273366604582d2b1bbe4826722a396a3a64446946a7",
+   "size": 5004
+  },
+  "tool.info": {
+   "mtime": 981202202,
+   "sha": "c899fa144a23964a995b0a745a1aff4b5e9e9b084b8fe2055d17511782520490",
+   "size": 234
+  },
+  "with space.txt": {
+   "mtime": 981202276,
+   "sha": "b3f9aa483689a63eb39acea9551c5f8a919ed92ced805c47bc763613a242afee",
+   "size": 300
+  }
+ },
+ "long": [
+  "names/nnnnnnnnnnnnnnnnnnnnnnnnnnn.txt",
+  "names/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt"
+ ],
+ "prot": {
+  "locked.txt": "----rw--"
+ },
+ "reserved": [
+  "reserved/~osync.tmp"
+ ],
+ "tests": {
+  "t01": {
+   "actions": {
+    "big.bin": "copy",
+    "buf32k+1.bin": "copy",
+    "buf32k-1.bin": "copy",
+    "buf32k.bin": "copy",
+    "buf64k.bin": "copy",
+    "d8/a/b/c/d/e/f.txt": "copy",
+    "d8/a/b/c/d/e/f/f.txt": "copy",
+    "d8/a/b/c/d/e/f/g/f.txt": "copy",
+    "d8/a/b/c/d/e/f/g/h/leaf.txt": "copy",
+    "d8/a/b/c/d/f.txt": "copy",
+    "d8/a/b/c/f.txt": "copy",
+    "d8/a/b/f.txt": "copy",
+    "d8/a/f.txt": "copy",
+    "d8/f.txt": "copy",
+    "empty.dat": "copy",
+    "locked.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnn.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnnn.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "badname",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "badname",
+    "readme.txt": "copy",
+    "reserved/normal.txt": "copy",
+    "sub.info": "copy",
+    "sub/a.txt": "copy",
+    "sub/deeper/b.txt": "copy",
+    "sub/deeper/c.bin": "copy",
+    "tool": "copy",
+    "tool.info": "copy",
+    "with space.txt": "copy"
+   },
+   "plant": {},
+   "src": ""
+  },
+  "t03": {
+   "actions": {
+    "big.bin": "skip",
+    "buf32k+1.bin": "copy",
+    "buf32k-1.bin": "copy",
+    "buf32k.bin": "copy",
+    "buf64k.bin": "copy",
+    "d8/a/b/c/d/e/f.txt": "copy",
+    "d8/a/b/c/d/e/f/f.txt": "copy",
+    "d8/a/b/c/d/e/f/g/f.txt": "copy",
+    "d8/a/b/c/d/e/f/g/h/leaf.txt": "copy",
+    "d8/a/b/c/d/f.txt": "copy",
+    "d8/a/b/c/f.txt": "copy",
+    "d8/a/b/f.txt": "copy",
+    "d8/a/f.txt": "copy",
+    "d8/f.txt": "copy",
+    "empty.dat": "replace",
+    "locked.txt": "replace",
+    "names/nnnnnnnnnnnnnnnnnnnnnn.txt": "replace",
+    "names/nnnnnnnnnnnnnnnnnnnnnnn.txt": "replace",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "replace",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "badname",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "badname",
+    "readme.txt": "skip",
+    "reserved/normal.txt": "copy",
+    "sub.info": "copy",
+    "sub/a.txt": "replace",
+    "sub/deeper/b.txt": "replace",
+    "sub/deeper/c.bin": "conflict",
+    "tool": "skip",
+    "tool.info": "replace",
+    "with space.txt": "copy"
+   },
+   "backup": {
+    "empty.dat": "empty.dat.bak",
+    "locked.txt": "locked.txt.bak",
+    "names/nnnnnnnnnnnnnnnnnnnnnn.txt": "names/nnnnnnnnnnnnnnnnnnnnnn.txt.bak",
+    "sub/a.txt": "sub/a.txt.bak",
+    "sub/deeper/b.txt": "sub/deeper/b.txt.bak",
+    "tool.info": "tool.info.bak"
+   },
+   "plant": {
+    "big.bin": {
+     "mtime": 981201945,
+     "sha": "0938d384ef7960af126464b9a0c86c5e4a2d126d329c69a67fafaf7a794aa5a0",
+     "size": 307323,
+     "why": "newer by 2 s: inside the tolerance"
+    },
+    "empty.dat": {
+     "mtime": 981201977,
+     "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "size": 0,
+     "why": "older by 3 s, zero bytes"
+    },
+    "extra.txt": {
+     "mtime": 981201911,
+     "sha": "27bfa7867366fa9e10bc9224eaad1a41b3941e192352ee82aed541d1d90019c0",
+     "size": 19,
+     "why": "not on the source: never deleted"
+    },
+    "locked.txt": {
+     "mtime": 981202303,
+     "sha": "3a400fb6b7d8720ab59249a70385eaf2943726afc84fe46c46952fd3a477fe14",
+     "size": 400,
+     "why": "delete-protected (set on the Amiga), older"
+    },
+    "names/nnnnnnnnnnnnnnnnnnnnnn.txt": {
+     "mtime": 981202784,
+     "sha": "239d7a73cf2d680e487e3526200bcd818815c544cf2bed5a0f9db32703b3fca9",
+     "size": 176,
+     "why": "26 characters: name.bak fits"
+    },
+    "names/nnnnnnnnnnnnnnnnnnnnnnn.txt": {
+     "mtime": 981202821,
+     "sha": "b2dab9aec7c218f51806fe9fef6142d84de32e1ec23f7f6be745ad29f73ec0d0",
+     "size": 177,
+     "why": "27 characters: no .bak"
+    },
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnn.txt": {
+     "mtime": 981202858,
+     "sha": "667f250b937fe939c40d2ff73d7e80fc7cb7641991bd37b397f430303212e916",
+     "size": 180,
+     "why": "30 characters: no .bak"
+    },
+    "readme.txt": {
+     "mtime": 981201906,
+     "sha": "0087c1944afb4af09daa2e388158021c3eb03b920b5b3dace9b63c0bede87d20",
+     "size": 2000,
+     "why": "equal date, same size"
+    },
+    "sub/a.txt": {
+     "mtime": 981202340,
+     "sha": "df8cd4f6d2e44b77e5ac4fc78152f49e8459afa45e9596e280996aafa613bdd3",
+     "size": 500,
+     "why": "source newer by 10 s"
+    },
+    "sub/a.txt.bak": {
+     "mtime": 981200907,
+     "sha": "ef846e5618a0c974f930ef0e83ecf6cfb1decc47b247a7cd2d8cb48382a51f79",
+     "size": 77,
+     "why": "stale backup, must be replaced"
+    },
+    "sub/deeper/b.txt": {
+     "mtime": 981202387,
+     "sha": "33c4b3ccba4df50341013d4a739c6d9b765354112093f10bd0fd99019ad406fc",
+     "size": 333,
+     "why": "same date, size differs"
+    },
+    "sub/deeper/c.bin": {
+     "mtime": 981202434,
+     "sha": "73180f84a3d1cbe91349175019d750b806b515635875d89a18dcd5c919010550",
+     "size": 10240,
+     "why": "target newer by 10 s: conflict"
+    },
+    "tool": {
+     "mtime": 981202163,
+     "sha": "b335176f9f2bbf1f9f0dfbb269974c0de97144f8edfd6de8a27f2dcdb40edb1e",
+     "size": 5004,
+     "why": "older by 2 s: inside the tolerance"
+    },
+    "tool.info": {
+     "mtime": 981202199,
+     "sha": "2cf3e6d5c11642ae3770a0901aeb2e5028e3043ce49d5aa7a510b261d7aae9dd",
+     "size": 234,
+     "why": "older by 3 s: replace"
+    }
+   },
+   "src": ""
+  },
+  "t05": {
+   "actions": {
+    "big.bin": "copy",
+    "buf32k+1.bin": "copy",
+    "buf32k-1.bin": "copy",
+    "buf32k.bin": "copy",
+    "buf64k.bin": "copy",
+    "d8/a/b/c/d/e/f.txt": "copy",
+    "d8/a/b/c/d/e/f/f.txt": "copy",
+    "d8/a/b/c/d/e/f/g/f.txt": "copy",
+    "d8/a/b/c/d/e/f/g/h/leaf.txt": "copy",
+    "d8/a/b/c/d/f.txt": "copy",
+    "d8/a/b/c/f.txt": "copy",
+    "d8/a/b/f.txt": "copy",
+    "d8/a/f.txt": "copy",
+    "d8/f.txt": "copy",
+    "empty.dat": "copy",
+    "locked.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnn.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnnn.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "badname",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "badname",
+    "readme.txt": "copy",
+    "reserved/normal.txt": "copy",
+    "sub.info": "copy",
+    "sub/a.txt": "copy",
+    "sub/deeper/b.txt": "copy",
+    "sub/deeper/c.bin": "copy",
+    "tool": "skip",
+    "tool.info": "copy",
+    "with space.txt": "copy"
+   },
+   "plant": {
+    "tool": {
+     "mtime": 981202165,
+     "sha": "15c1dbcfc09020d905b83273366604582d2b1bbe4826722a396a3a64446946a7",
+     "size": 5004,
+     "why": "file is current, its icon is missing"
+    }
+   },
+   "src": ""
+  },
+  "t06": {
+   "actions": {
+    "names/nnnnnnnnnnnnnnnnnnnnnn.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnnn.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "badname",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "badname"
+   },
+   "plant": {},
+   "src": "names"
+  },
+  "t10": {
+   "actions": {
+    "big.bin": "copy",
+    "buf32k+1.bin": "copy",
+    "buf32k-1.bin": "copy",
+    "buf32k.bin": "copy",
+    "buf64k.bin": "copy",
+    "d8/a/b/c/d/e/f.txt": "copy",
+    "d8/a/b/c/d/e/f/f.txt": "copy",
+    "d8/a/b/c/d/e/f/g/f.txt": "copy",
+    "d8/a/b/c/d/e/f/g/h/leaf.txt": "copy",
+    "d8/a/b/c/d/f.txt": "copy",
+    "d8/a/b/c/f.txt": "copy",
+    "d8/a/b/f.txt": "copy",
+    "d8/a/f.txt": "skip",
+    "d8/f.txt": "copy",
+    "empty.dat": "copy",
+    "locked.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnn.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnnn.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "copy",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "badname",
+    "names/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt": "badname",
+    "readme.txt": "copy",
+    "reserved/normal.txt": "copy",
+    "sub.info": "copy",
+    "sub/a.txt": "replace",
+    "sub/deeper/b.txt": "copy",
+    "sub/deeper/c.bin": "copy",
+    "tool": "copy",
+    "tool.info": "copy",
+    "with space.txt": "copy"
+   },
+   "backup": {
+    "sub/a.txt": "sub/a.txt.bak"
+   },
+   "gone": [
+    "~osync.tmp",
+    "sub/~osync.old",
+    "sub/deeper/~osync.tmp",
+    "d8/a/~osync.old"
+   ],
+   "plant": {
+    "d8/a/f.txt": {
+     "mtime": 981202498,
+     "sha": "14e0f1d11d3de0b00e8f3fb9a08fac984ca1756cd0d65120c2fdd3dc209737c0",
+     "size": 104,
+     "why": "final present and current"
+    },
+    "d8/a/~osync.old": {
+     "mtime": 981201906,
+     "sha": "34c8bf0f2d322a800eab19f0ac4d35c30845abf02a1cbe1e2ec949440bc2019b",
+     "size": 60,
+     "why": "old copy whose final exists: deleted"
+    },
+    "sub/deeper/~osync.tmp": {
+     "mtime": 981201906,
+     "sha": "e2ea3546ccd82e1f3e5f957e7b213437f1a2888b2dd8e03b3c8cdd28bd40c803",
+     "size": 100,
+     "why": "leftover temp: deleted"
+    },
+    "sub/~osync.old": {
+     "mtime": 981202250,
+     "sha": "72d2016f166c60590c7b5f7626065c94c8445582dc9cbdbabe80bd592d7d9e0f",
+     "size": 500,
+     "why": "old a.txt, final missing: restored, then replaced"
+    },
+    "~osync.tmp": {
+     "mtime": 981201906,
+     "sha": "e2ea3546ccd82e1f3e5f957e7b213437f1a2888b2dd8e03b3c8cdd28bd40c803",
+     "size": 100,
+     "why": "leftover temp: deleted"
+    }
+   },
+   "src": ""
+  }
+ }
+}

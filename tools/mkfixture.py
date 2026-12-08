@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Make the OasisSync test fixture in the emulator's Work: folder (SPEC section 11).
+
+    mkfixture.py SHARE [--perf] [--icon FILE]
+
+Creates SHARE/os/ with
+    src/            the source tree: planted dates, every size class the engine must handle
+    r1/ r2/         one target tree per test and round (round 2 is the "second run" memory check)
+    out/            empty; the boot disk writes its results here
+    manifest.json   what checksync.py checks: source files (size, sha256, mtime), planted target
+                    states and the action the engine must take for every file of every test
+--perf additionally makes SHARE/os/perf/src (a throughput set: one 1 MB file and 100 small ones)
+and the empty targets SHARE/os/perf/a..d.
+
+Dates are fixed so a kept date and a copied date are easy to tell apart. Comments and protection
+bits cannot be planted from the PC: the boot disk sets them with FileNote and Protect, and the
+Amiga-side TREE dumps are the reference for those.
+"""
+import hashlib
+import json
+import os
+import random
+import shutil
+import sys
+import time
+
+BASE = int(time.mktime((2001, 2, 3, 4, 5, 6, 0, 0, -1)))
+ROUNDS = (1, 2)
+TESTS = ('t01', 't03', 't05', 't06', 't10')
+
+
+def det(n, seed):
+    """n pseudo-random bytes, the same on every call with the same seed"""
+    r = random.Random(seed)
+    return bytes(r.getrandbits(8) for _ in range(n))
+
+
+def text(line, n):
+    return (line * (n // len(line) + 1))[:n].encode('latin-1')
+
+
+def sha(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def write(path, data, mtime):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'wb') as f:
+        f.write(data)
+    os.utime(path, (mtime, mtime))
+
+
+def long_names():
+    return {26: 'n' * 22 + '.txt', 27: 'n' * 23 + '.txt', 30: 'n' * 26 + '.txt',
+            31: 'n' * 27 + '.txt', 40: 'n' * 36 + '.txt'}
+
+
+def source_files(icon):
+    """rel path -> bytes; the order sets the planted dates"""
+    f = {}
+    f['readme.txt'] = text('OasisSync test fixture.\n', 2000)
+    f['big.bin'] = det(300 * 1024 + 123, 'big')
+    f['empty.dat'] = b''
+    f['buf32k.bin'] = det(32768, 'b0')
+    f['buf32k-1.bin'] = det(32767, 'b1')
+    f['buf32k+1.bin'] = det(32769, 'b2')
+    f['buf64k.bin'] = det(65536, 'b3')
+    f['tool'] = b'\x00\x00\x03\xf3' + det(5000, 'tool')
+    f['tool.info'] = icon
+    f['sub.info'] = icon
+    f['with space.txt'] = text('a name with a space\n', 300)
+    f['locked.txt'] = text('This file is protected from deletion.\n', 400)
+    f['sub/a.txt'] = text('level one\n', 500)
+    f['sub/deeper/b.txt'] = text('level two\n', 200)
+    f['sub/deeper/c.bin'] = bytes(range(256)) * 40
+    chain = 'd8'
+    for d in 'abcdefgh':
+        f[chain + '/f.txt'] = text('depth ' + chain + '\n', 100 + len(chain))
+        chain += '/' + d
+    f[chain + '/leaf.txt'] = text('the deepest file\n', 160)
+    for n, nm in sorted(long_names().items()):
+        f['names/' + nm] = text('name of %d characters\n' % n, 150 + n)
+    f['reserved/~osync.tmp'] = text('a reserved name on the source is never copied\n', 80)
+    f['reserved/normal.txt'] = text('beside a reserved name\n', 90)
+    return f
+
+
+# Names the engine must skip because the target (an Amiga file system) cannot hold them.
+LONG = ['names/' + n for k, n in long_names().items() if k > 30]
+RESERVED = ['reserved/~osync.tmp']
+
+
+def main():
+    argv = sys.argv[1:]
+    icon_file = argv[argv.index('--icon') + 1] if '--icon' in argv else None
+    args = [a for a in argv if not a.startswith('--') and a != icon_file]
+    share = args[0]
+    icon = open(icon_file, 'rb').read() if icon_file and os.path.exists(icon_file) else det(234, 'icon')
+    root = os.path.join(share, 'os')
+    shutil.rmtree(root, ignore_errors=True)
+    src = os.path.join(root, 'src')
+    os.makedirs(os.path.join(root, 'out'))
+
+    files = source_files(icon)
+    man = {'base': BASE, 'files': {}, 'dirs': {}, 'long': LONG, 'reserved': RESERVED, 'tests': {},
+           'comments': {'readme.txt': 'Read me first', 'sub': 'A drawer comment', 'sub/a.txt': 'Keep the note'},
+           'prot': {'locked.txt': '----rw--'}}
+    mt = {}
+    for i, (rel, data) in enumerate(files.items()):
+        mt[rel] = BASE + i * 37
+        write(os.path.join(src, rel), data, mt[rel])
+        man['files'][rel] = {'size': len(data), 'sha': sha(data), 'mtime': mt[rel]}
+    dirs = sorted({os.path.dirname(r) for r in files} - {''}, key=lambda d: -d.count('/'))
+    for j, d in enumerate(dirs):            # drawer dates last: writing into a drawer changes its date
+        t = BASE + 200000 + j * 11
+        os.utime(os.path.join(src, d), (t, t))
+        man['dirs'][d] = t
+    os.utime(src, (BASE + 300000, BASE + 300000))
+    man['dirs'][''] = BASE + 300000
+
+    n26, n27, n30 = (long_names()[k] for k in (26, 27, 30))
+    plants = {t: {} for t in TESTS}
+
+    def plant(t, rel, data, delta, why):
+        """a file on the target of test t; data None = the source's bytes; delta = mtime - source mtime"""
+        d = files[rel] if data is None else data
+        m = (mt.get(rel, BASE)) + delta
+        plants[t][rel] = {'size': len(d), 'sha': sha(d), 'mtime': m, 'why': why}
+        for rd in ROUNDS:
+            write(os.path.join(root, 'r%d' % rd, t, rel), d, m)
+
+    for rd in ROUNDS:
+        for t in TESTS:
+            os.makedirs(os.path.join(root, 'r%d' % rd, t))
+    # T03: source newer / equal / older, tolerance edges, size differs, backups
+    plant('t03', 'readme.txt', None, 0, 'equal date, same size')
+    plant('t03', 'sub/a.txt', text('OLD a.txt\n', 500), -10, 'source newer by 10 s')
+    plant('t03', 'sub/a.txt.bak', text('stale bak\n', 77), -999, 'stale backup, must be replaced')
+    plant('t03', 'sub/deeper/b.txt', text('size differs\n', 333), 0, 'same date, size differs')
+    plant('t03', 'sub/deeper/c.bin', det(len(files['sub/deeper/c.bin']), 'c'), 10, 'target newer by 10 s: conflict')
+    plant('t03', 'tool', det(len(files['tool']), 'tool2'), -2, 'older by 2 s: inside the tolerance')
+    plant('t03', 'tool.info', det(len(icon), 'icon2'), -3, 'older by 3 s: replace')
+    plant('t03', 'empty.dat', b'', -3, 'older by 3 s, zero bytes')
+    plant('t03', 'big.bin', det(len(files['big.bin']), 'big2'), 2, 'newer by 2 s: inside the tolerance')
+    plant('t03', 'locked.txt', text('older locked\n', 400), -10, 'delete-protected (set on the Amiga), older')
+    plant('t03', 'names/' + n26, text('old\n', 176), -10, '26 characters: name.bak fits')
+    plant('t03', 'names/' + n27, text('old\n', 177), -10, '27 characters: no .bak')
+    plant('t03', 'names/' + n30, text('old\n', 180), -10, '30 characters: no .bak')
+    plant('t03', 'extra.txt', b'only on the target\n', BASE + 5 - BASE, 'not on the source: never deleted')
+    # T05: an icon missing next to a current file
+    plant('t05', 'tool', None, 0, 'file is current, its icon is missing')
+    for rd in ROUNDS:
+        os.makedirs(os.path.join(root, 'r%d' % rd, 't05', 'sub'))
+    # T10: leftovers of a crash
+    junk = text('half written\n', 100)
+    plant('t10', '~osync.tmp', junk, 0, 'leftover temp: deleted')
+    plant('t10', 'sub/~osync.old', text('OLD a.txt before the crash\n', 500), mt['sub/a.txt'] - 100 - BASE,
+          'old a.txt, final missing: restored, then replaced')
+    plant('t10', 'sub/deeper/~osync.tmp', junk, 0, 'leftover temp: deleted')
+    plant('t10', 'd8/a/f.txt', None, 0, 'final present and current')
+    plant('t10', 'd8/a/~osync.old', text('stale old\n', 60), 0, 'old copy whose final exists: deleted')
+
+    def acts(default, over):
+        a = {rel: default for rel in files if rel not in RESERVED}
+        for rel in LONG:
+            a[rel] = 'badname'
+        a.update(over)
+        return a
+
+    T = man['tests']
+    T['t01'] = {'src': '', 'actions': acts('copy', {})}
+    T['t03'] = {'src': '', 'actions': acts('copy', {
+        'readme.txt': 'skip', 'sub/a.txt': 'replace', 'sub/deeper/b.txt': 'replace',
+        'sub/deeper/c.bin': 'conflict', 'tool': 'skip', 'tool.info': 'replace', 'empty.dat': 'replace',
+        'big.bin': 'skip', 'locked.txt': 'replace', 'names/' + n26: 'replace',
+        'names/' + n27: 'replace', 'names/' + n30: 'replace'}),
+        'backup': {'sub/a.txt': 'sub/a.txt.bak', 'sub/deeper/b.txt': 'sub/deeper/b.txt.bak',
+                   'tool.info': 'tool.info.bak', 'empty.dat': 'empty.dat.bak',
+                   'locked.txt': 'locked.txt.bak', 'names/' + n26: 'names/' + n26 + '.bak'}}
+    T['t05'] = {'src': '', 'actions': acts('copy', {'tool': 'skip'})}
+    T['t06'] = {'src': 'names', 'actions': {r: a for r, a in acts('copy', {}).items() if r.startswith('names/')}}
+    T['t10'] = {'src': '', 'actions': acts('copy', {'sub/a.txt': 'replace', 'd8/a/f.txt': 'skip'}),
+                'backup': {'sub/a.txt': 'sub/a.txt.bak'},
+                'gone': ['~osync.tmp', 'sub/~osync.old', 'sub/deeper/~osync.tmp', 'd8/a/~osync.old']}
+    for t in TESTS:
+        T[t]['plant'] = plants[t]
+
+    if '--perf' in argv:
+        ps = os.path.join(root, 'perf', 'src')
+        write(os.path.join(ps, 'one.bin'), det(1024 * 1024, 'perf'), BASE)
+        for d in range(4):
+            for i in range(25):
+                n = 800 + (i * 137) % 3000
+                write(os.path.join(ps, 'd%d' % d, 'f%02d.dat' % i), det(n, 'p%d%d' % (d, i)), BASE + d * 100 + i)
+        for k in 'abcd':
+            os.makedirs(os.path.join(root, 'perf', k))
+    json.dump(man, open(os.path.join(root, 'manifest.json'), 'w'), indent=1, sort_keys=True)
+    print('fixture: %d source files in %s' % (len(files), src))
+
+
+if __name__ == '__main__':
+    main()

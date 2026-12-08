@@ -1,0 +1,33 @@
+CONFLICT sub/deeper/c.bin (the target is newer)
+REPLACE sub/deeper/b.txt
+REPLACE sub/a.txt
+COPY reserved/normal.txt
+BADNAME names/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt
+BADNAME names/nnnnnnnnnnnnnnnnnnnnnnnnnnn.txt
+NOBACKUP names/nnnnnnnnnnnnnnnnnnnnnnnnnn.txt (name too long for name.bak)
+REPLACE names/nnnnnnnnnnnnnnnnnnnnnnnnnn.txt
+NOBACKUP names/nnnnnnnnnnnnnnnnnnnnnnn.txt (name too long for name.bak)
+REPLACE names/nnnnnnnnnnnnnnnnnnnnnnn.txt
+REPLACE names/nnnnnnnnnnnnnnnnnnnnnn.txt
+COPY d8/a/b/c/d/e/f/g/h/leaf.txt
+COPY d8/a/b/c/d/e/f/g/f.txt
+COPY d8/a/b/c/d/e/f/f.txt
+COPY d8/a/b/c/d/e/f.txt
+COPY d8/a/b/c/d/f.txt
+COPY d8/a/b/c/f.txt
+COPY d8/a/b/f.txt
+COPY d8/a/f.txt
+COPY d8/f.txt
+COPY with space.txt
+REPLACE tool.info
+COPY sub.info
+REPLACE empty.dat
+COPY buf64k.bin
+COPY buf32k.bin
+COPY buf32k-1.bin
+COPY buf32k+1.bin
+REPLACE locked.txt
+Seen 30 copied 16 replaced 8 skipped 3 conflicts 1 badnames 2 errors 0 drawers 14 bytes 167363
+Restored 0, cleaned 0, without backup 2
+Elapsed 248 ticks, buffer 32768, work area 42372, memory low-water 42704
+Result 5

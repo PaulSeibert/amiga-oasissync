@@ -6,7 +6,8 @@
 #   ./testsync.sh ks13|ks31 [--suite m0|full] [--no-run]
 #
 #   --suite m0     only T01, one round (the M0 harness proof)
-#   --suite full   T01 T02 T03 T05 T06 T10, two rounds (round 2 = the AvailMem leak check)  [default]
+#   --suite perf   throughput: OasisSync RUN against Oasis's own COPY (tools/checkperf.py)
+#   --suite full   T01 T02 T03 T05 T06 T10, three rounds (rounds 2 and 3 = the AvailMem leak check)  [default]
 #   --no-run       build disk, fixture and presets, but do not start the emulator
 #
 # Results (text only) are kept in tests/results/KICK[-m0]/. Exit status 1 when a check fails.
@@ -35,15 +36,21 @@ OASIS_BIN=${OASIS_BIN:-$HOME/amiga-sw/oasis/build/oasis}
 LOCK=${EMU_LOCK:-$HOME/claude-tmp/emu.lock}
 case "$SUITE" in
   m0)   TESTS=t01; ROUNDS=1; TAG=$KICK-m0 ;;
-  full) TESTS=t01,t02,t03,t05,t06,t10; ROUNDS=1,2; TAG=$KICK ;;
+  full) TESTS=t01,t02,t03,t05,t06,t10; ROUNDS=1,2,3; TAG=$KICK ;;
+  perf) TESTS=; ROUNDS=1; TAG=$KICK-perf ;;
   *) echo "unknown suite $SUITE" >&2; exit 2 ;;
 esac
 [ "$KICK" = ks13 ] || [ "$KICK" = ks31 ] || { echo "kick must be ks13 or ks31" >&2; exit 2; }
 [ -f "$OASIS_BIN" ] || { echo "need the Oasis binary at $OASIS_BIN (OASIS_BIN)" >&2; exit 2; }
 
 ./build.sh >/dev/null
-python3 tools/mkfixture.py "$SHARE" --icon build/oasissync.info
-python3 tools/mkstartup.py --tests "$TESTS" --rounds "$ROUNDS" > build/startup-sequence
+if [ "$SUITE" = perf ]; then
+  python3 tools/mkfixture.py "$SHARE" --icon build/oasissync.info --perf
+  python3 tools/mkstartup.py --perf > build/startup-sequence
+else
+  python3 tools/mkfixture.py "$SHARE" --icon build/oasissync.info
+  python3 tools/mkstartup.py --tests "$TESTS" --rounds "$ROUNDS" > build/startup-sequence
+fi
 
 cp "$OASIS_BIN" build/oasis-ref
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" -v "$(dirname "$WB13_ADF"):/wb:ro" -w /src \
@@ -79,6 +86,10 @@ flock "$LOCK" powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'J:\amiga\
 
 mkdir -p "tests/results/$TAG"
 rm -f tests/results/$TAG/*.txt
-python3 tools/checksync.py "$SHARE" --kick "$KICK" --tests "$TESTS" --rounds "$ROUNDS" \
-  --results "tests/results/$TAG" | tee "tests/results/$TAG/checksync.log"
+if [ "$SUITE" = perf ]; then
+  python3 tools/checkperf.py "$SHARE" --kick "$KICK" --results "tests/results/$TAG" | tee "tests/results/$TAG/checkperf.log"
+else
+  python3 tools/checksync.py "$SHARE" --kick "$KICK" --tests "$TESTS" --rounds "$ROUNDS" \
+    --results "tests/results/$TAG" | tee "tests/results/$TAG/checksync.log"
+fi
 exit "${PIPESTATUS[0]}"

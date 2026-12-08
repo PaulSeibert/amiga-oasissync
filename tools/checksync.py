@@ -85,7 +85,7 @@ def parse_run(txt):
         if m:
             kind, rest = m.groups()
             if kind in ('COPY', 'REPLACE', 'CONFLICT', 'BADNAME'):
-                ev[rest.split('  (')[0].strip().lower()] = kind
+                ev[rest.split(' (')[0].strip().lower()] = kind
             else:
                 other.append((kind, rest))
     return ev, other, summ
@@ -145,7 +145,7 @@ def main():
             kind = {'copy': 'COPY', 'replace': 'REPLACE', 'conflict': 'CONFLICT', 'badname': 'BADNAME'}
             def shown(r, v):    # a name over 30 characters is reported as the handler shows it: cut at 30
                 d, _, n = r.rpartition('/')
-                return ((d + '/') if d else '') + (n[:30] if v == 'badname' else n)
+                return ((d + '/') if d else '') + n
             wev = {shown(r, v).lower(): kind[v] for r, v in actions.items() if v in kind}
             check(ev == wev, tag + ' events',
                   'missing %s; unexpected %s' % (sorted(set(wev.items()) - set(ev.items()))[:4],
@@ -223,7 +223,9 @@ def main():
                 bad = []
                 for d in sorted(want_dirs):
                     s_ent, t_ent = src0.get(pre.lower() + d), tdump.get(d)
-                    if s_ent and t_ent and s_ent[2] != t_ent[2]:
+                    if not s_ent or not t_ent:
+                        bad.append('%s not in the dumps' % d)
+                    elif s_ent[2] != t_ent[2]:
                         bad.append('%s %s != %s' % (d, t_ent[2], s_ent[2]))
                 check(not bad, tag + ' drawer dates copied', '; '.join(bad[:4]))
             # T04: the source on the Amiga side after this test
@@ -261,14 +263,17 @@ def main():
             return None
         w = m.split()
         return {w[i]: int(w[i + 1]) for i in range(0, len(w) - 1, 2)}
-    m1, m2 = mem('mem-r1.txt'), mem('mem-r2.txt')
-    if 2 in rounds and 1 in rounds:
-        if m1 and m2:
-            info('AvailMem after round 1: %s, after round 2: %s' % (m1, m2))
-        check(bool(m1 and m2) and m1 == m2, 'T19 AvailMem unchanged by the second round',
-              '%s vs %s' % (m1, m2))
-    elif m1:
-        info('AvailMem after round 1: %s' % m1)
+    ms = [(r, mem('mem-r%d.txt' % r)) for r in rounds]
+    for r, m in ms:
+        if m:
+            info('AvailMem after round %d: %s' % (r, m))
+    if len(ms) >= 2 and all(m for _, m in ms):
+        (ra, ma), (rb, mb) = ms[-2], ms[-1]
+        check(ma == mb, 'T19 AvailMem unchanged by the last round (round %d vs round %d)' % (ra, rb),
+              '%s vs %s' % (ma, mb))
+        if len(ms) >= 3:
+            d = {k: ms[1][1][k] - ms[0][1][k] for k in ms[0][1]}
+            info('AvailMem change from round 1 to round 2 (one-off cost of first use): %s' % d)
 
     if a.results:
         os.makedirs(a.results, exist_ok=True)

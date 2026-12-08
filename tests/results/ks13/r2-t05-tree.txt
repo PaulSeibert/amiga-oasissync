@@ -1,0 +1,41 @@
+big.bin|307323|----rwed|8434/245/2150|
+buf32k+1.bin|32769|----rwed|8434/248/550|
+buf32k-1.bin|32767|----rwed|8434/247/1700|
+buf32k.bin|32768|----rwed|8434/246/2850|
+buf64k.bin|65536|----rwed|8434/248/2400|
+d8|(dir)|----rwed|8436/700/250|
+d8/a|(dir)|----rwed|8436/699/2700|
+d8/a/b|(dir)|----rwed|8436/699/1600|
+d8/a/b/c|(dir)|----rwed|8436/699/1050|
+d8/a/b/c/d|(dir)|----rwed|8436/699/500|
+d8/a/b/c/d/e|(dir)|----rwed|8436/698/2950|
+d8/a/b/c/d/e/f|(dir)|----rwed|8436/698/2400|
+d8/a/b/c/d/e/f/f.txt|114|----rwed|8434/258/150|
+d8/a/b/c/d/e/f/g|(dir)|----rwed|8436/698/1850|
+d8/a/b/c/d/e/f/g/f.txt|116|----rwed|8434/258/2000|
+d8/a/b/c/d/e/f/g/h|(dir)|----rwed|8436/698/1300|
+d8/a/b/c/d/e/f/g/h/leaf.txt|160|----rwed|8434/259/850|
+d8/a/b/c/d/e/f.txt|112|----rwed|8434/257/1300|
+d8/a/b/c/d/f.txt|110|----rwed|8434/256/2450|
+d8/a/b/c/f.txt|108|----rwed|8434/256/600|
+d8/a/b/f.txt|106|----rwed|8434/255/1750|
+d8/a/f.txt|104|----rwed|8434/254/2900|
+d8/f.txt|102|----rwed|8434/254/1050|
+empty.dat|0|----rwed|8434/246/1000|
+locked.txt|400|----rw--|8434/251/2650|
+names|(dir)|----rwed|8436/700/800|
+names/nnnnnnnnnnnnnnnnnnnnnn.txt|176|----rwed|8434/259/2700|
+names/nnnnnnnnnnnnnnnnnnnnnnn.txt|177|----rwed|8434/260/1550|
+names/nnnnnnnnnnnnnnnnnnnnnnnnnn.txt|180|----rwed|8434/261/400|
+readme.txt|2000|----rwed|8434/245/300|Read me first
+reserved|(dir)|----rwed|8436/700/1900|
+reserved/normal.txt|90|----rwed|8434/263/1800|
+sub|(dir)|---arwed|8436/700/1350|
+sub/a.txt|500|----rwed|8434/252/1500|Keep the note
+sub/deeper|(dir)|----rwed|8436/699/2150|
+sub/deeper/b.txt|200|----rwed|8434/253/350|
+sub/deeper/c.bin|10240|----rwed|8434/253/2200|
+sub.info|234|----rwed|8434/250/1950|
+tool|5004|----rwed|8434/249/1250|
+tool.info|234|----rwed|8434/250/100|
+with space.txt|300|----rwed|8434/251/800|

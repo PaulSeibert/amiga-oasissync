@@ -50,6 +50,7 @@ One program, `OasisSync`, in four roles:
 | `OasisSync NOW [job]` | Ask the running daemon to run a job now. If no daemon is running, run it once in the foreground and exit. |
 | `OasisSync DRY [job]` | Report what a run *would* copy, replace, skip and prune; change nothing. Works with or without a daemon. |
 | `OasisSync STATUS` / `PAUSE` / `RESUME` / `ABORT` / `RELOAD` / `STOP` | Control the daemon through its port. `STOP` finishes the file in progress, removes the port and exits. |
+| `OasisSync RUN <source> <target> [DRY] [PRUNE]` | One-shot, ad-hoc mirror of one drawer into another, in the foreground, without prefs, daemon or port: defaults for everything (buffer 32 KB, `TOLERANCE` 2 s, `BACKUP` on, no `EXCLUDE`). It runs the same engine as a job, so it is also the test command of the boot-disk tests (section 11). `DRY` reports and changes nothing; `PRUNE` is the job keyword of section 4.6. Exit codes as below. |
 
 Second `START`: finds the port with `FindPort`, prints "already running", exits 0.
 From Workbench the icon starts the daemon (tool types `PREFS=` and `PRIORITY=` supported). The
@@ -328,3 +329,4 @@ icon: `GetDiskObject`, `FreeDiskObject` (tool types). amiga.lib: `CreatePort`, `
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 8.12.2026 | First specification |
+| 0.2 | 8.12.2026 | Section 3: one-shot `OasisSync RUN <source> <target> [DRY] [PRUNE]` (test and ad-hoc command, no prefs or daemon), added at the request of the author for the M1 boot-disk tests |

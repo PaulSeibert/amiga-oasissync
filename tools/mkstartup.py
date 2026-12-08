@@ -24,8 +24,44 @@ TESTS = {
 }
 
 
+def perf():
+    """throughput: Oasis's own COPY and OasisSync RUN on the same tree, timed with `ticks`, the two
+    orders (Oasis first / OasisSync first) on a Work: target and on RAM:"""
+    P = W + '/perf'
+    L = ['failat 21', 'echo >%s/start.txt "boot ok"' % OUT,
+         'oasis >%s/mem-p0.txt CMD MEM' % OUT]
+    n = [0]
+
+    def step(label, cmd):
+        n[0] += 1
+        L.append('ticks >%s/p-%02d-before-%s.txt' % (OUT, n[0], label))
+        L.append(cmd.replace('>OUT', '>%s/p-%02d-%s.txt' % (OUT, n[0], label)))
+        L.append('ticks >%s/p-%02d-after-%s.txt' % (OUT, n[0], label))
+
+    L.append('oasis >%s/p-mk.txt CMD MAKEDIR RAM:o1' % OUT)
+    L.append('oasis >%s/p-mk2.txt CMD MAKEDIR RAM:o2' % OUT)
+    # Work: (the host folder) as the target
+    step('oasis-work-a', 'oasis >OUT CMD COPY %s/src TO %s/a' % (P, P))
+    step('sync-work-b', 'oasissync >OUT RUN %s/src %s/b' % (P, P))
+    step('sync-work-c', 'oasissync >OUT RUN %s/src %s/c' % (P, P))
+    step('oasis-work-d', 'oasis >OUT CMD COPY %s/src TO %s/d' % (P, P))
+    # RAM: as the target
+    step('oasis-ram-a', 'oasis >OUT CMD COPY %s/src TO RAM:o1' % P)
+    step('sync-ram-b', 'oasissync >OUT RUN %s/src RAM:s1' % P)
+    step('sync-ram-c', 'oasissync >OUT RUN %s/src RAM:s2' % P)
+    step('oasis-ram-d', 'oasis >OUT CMD COPY %s/src TO RAM:o2' % P)
+    L.append('oasis >%s/p-tree-w.txt CMD TREE %s/b' % (OUT, P))
+    L.append('oasis >%s/p-tree-ram.txt CMD TREE RAM:s2' % OUT)
+    L.append('oasis >%s/p-tree-src.txt CMD TREE %s/src' % (OUT, P))
+    L.append('oasis >%s/mem-p1.txt CMD MEM' % OUT)
+    L.append('echo >%s/done.txt "done"' % OUT)
+    sys.stdout.write('\n'.join(L) + '\n')
+
+
 def main():
     a = sys.argv[1:]
+    if '--perf' in a:
+        return perf()
     tests = a[a.index('--tests') + 1].split(',') if '--tests' in a else list(TESTS)
     rounds = [int(x) for x in a[a.index('--rounds') + 1].split(',')] if '--rounds' in a else [1, 2]
     L = ['failat 21',

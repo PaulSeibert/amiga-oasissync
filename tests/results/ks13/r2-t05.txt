@@ -1,0 +1,33 @@
+COPY d8/a/b/c/d/e/f/g/h/leaf.txt
+COPY d8/a/b/c/d/e/f/g/f.txt
+COPY d8/a/b/c/d/e/f/f.txt
+COPY d8/a/b/c/d/e/f.txt
+COPY d8/a/b/c/d/f.txt
+COPY d8/a/b/c/f.txt
+COPY d8/a/b/f.txt
+COPY d8/a/f.txt
+COPY d8/f.txt
+COPY sub/deeper/c.bin
+COPY sub/deeper/b.txt
+COPY sub/a.txt
+COPY reserved/normal.txt
+BADNAME names/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt
+BADNAME names/nnnnnnnnnnnnnnnnnnnnnnnnnnn.txt
+COPY names/nnnnnnnnnnnnnnnnnnnnnnnnnn.txt
+COPY names/nnnnnnnnnnnnnnnnnnnnnnn.txt
+COPY names/nnnnnnnnnnnnnnnnnnnnnn.txt
+COPY with space.txt
+COPY tool.info
+COPY sub.info
+COPY empty.dat
+COPY buf64k.bin
+COPY buf32k.bin
+COPY buf32k-1.bin
+COPY buf32k+1.bin
+COPY big.bin
+COPY locked.txt
+COPY readme.txt
+Seen 30 copied 27 replaced 0 skipped 1 conflicts 0 badnames 2 errors 0 drawers 14 bytes 486926
+Restored 0, cleaned 0, without backup 0
+Elapsed 184 ticks, buffer 32768, work area 42372, memory low-water 42688
+Result 5

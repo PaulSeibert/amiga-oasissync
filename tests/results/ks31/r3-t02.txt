@@ -1,0 +1,6 @@
+BADNAME names/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt
+BADNAME names/nnnnnnnnnnnnnnnnnnnnnnnnnnn.txt
+Seen 30 copied 0 replaced 0 skipped 28 conflicts 0 badnames 2 errors 0 drawers 14 bytes 0
+Restored 0, cleaned 0, without backup 0
+Elapsed 61 ticks, buffer 32768, work area 42372, memory low-water 0
+Result 5

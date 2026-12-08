@@ -1,0 +1,9 @@
+BADNAME nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.txt
+BADNAME nnnnnnnnnnnnnnnnnnnnnnnnnnn.txt
+COPY nnnnnnnnnnnnnnnnnnnnnnnnnn.txt
+COPY nnnnnnnnnnnnnnnnnnnnnnn.txt
+COPY nnnnnnnnnnnnnnnnnnnnnn.txt
+Seen 5 copied 3 replaced 0 skipped 0 conflicts 0 badnames 2 errors 0 drawers 1 bytes 533
+Restored 0, cleaned 0, without backup 0
+Elapsed 23 ticks, buffer 32768, work area 42372, memory low-water 42512
+Result 5

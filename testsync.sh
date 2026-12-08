@@ -10,7 +10,7 @@
 #   --suite full   T01 T02 T03 T05 T06 T10, three rounds (rounds 2 and 3 = the AvailMem leak check)  [default]
 #   --no-run       build disk, fixture and presets, but do not start the emulator
 #
-# Results (text only) are kept in tests/results/KICK[-m0]/. Exit status 1 when a check fails.
+# Results (text only, not tracked: tests/results/ is ignored) go to tests/results/KICK[-m0]/. Exit status 1 when a check fails.
 #
 # The boot disk borrows FailAt, Echo, FileNote, Protect and L:Ram-Handler from the Workbench 1.3 disk
 # ($WB13_ADF), and the "oasis" file manager (CMD TREE / CMD MEM dumps) from $OASIS_BIN. It is a local
@@ -84,12 +84,21 @@ flock "$LOCK" powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'J:\amiga\
   -Config "J:\\amiga\\play\\oasissync\\os-$KICK.uae" -Done 'J:\amiga\share\os\out\done.txt' -Timeout 1500 || rc=$?
 [ $rc = 0 ] || echo "emulator run ended with status $rc (no done.txt = the test disk did not finish)"
 
-mkdir -p "tests/results/$TAG"
-rm -f tests/results/$TAG/*.txt
+# results are written to a temporary directory and then moved into place, never into tracked files
+mkdir -p tests/results
+tmpd=$(mktemp -d tests/results/.tmp.XXXXXX)
+trap 'rm -rf "$tmpd"' EXIT
+set +e
 if [ "$SUITE" = perf ]; then
-  python3 tools/checkperf.py "$SHARE" --kick "$KICK" --results "tests/results/$TAG" | tee "tests/results/$TAG/checkperf.log"
+  python3 tools/checkperf.py "$SHARE" --kick "$KICK" --results "$tmpd" | tee "$tmpd/checkperf.log"
 else
-  python3 tools/checksync.py "$SHARE" --kick "$KICK" --tests "$TESTS" --rounds "$ROUNDS" \
-    --results "tests/results/$TAG" | tee "tests/results/$TAG/checksync.log"
+  python3 tools/checksync.py "$SHARE" --kick "$KICK" --tests "$TESTS" --rounds "$ROUNDS"     --results "$tmpd" | tee "$tmpd/checksync.log"
 fi
-exit "${PIPESTATUS[0]}"
+rc=${PIPESTATUS[0]}
+set -e
+find "$tmpd" -type f -exec chmod 644 {} +
+chmod 755 "$tmpd"
+rm -rf "tests/results/$TAG"
+mv "$tmpd" "tests/results/$TAG"
+trap - EXIT
+exit "$rc"

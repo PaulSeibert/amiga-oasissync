@@ -5,3 +5,5 @@ dist/
 *.rom
 *.adf
 __pycache__/
+# generated test results (rewritten by testsync.sh; the evidence table is in docs/DEVELOPMENT.md)
+tests/results/

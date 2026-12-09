@@ -1,4 +1,0 @@
-oasis: Error writing RAM:o1/src/one.bin: Disk is full
-Copied 100 files and 5 drawers (798224 bytes).
-Dates kept: 105, not kept: 0.
-Skipped: 1.

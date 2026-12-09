@@ -37,3 +37,10 @@ int os_decide(int have_target, const struct OsStamp *src, long srcsize, const st
     /* equal within the tolerance but the size differs: the source wins unless the target is newer */
     return d < 0 ? DEC_CONFLICT : DEC_REPLACE;
 }
+
+int os_prune_allowed(unsigned long cand, unsigned long total, unsigned long maxpct)
+{
+    if (cand == 0 || maxpct >= 100)
+        return 1;
+    return cand * 100UL <= maxpct * total;
+}

@@ -7,10 +7,15 @@
 #
 #   --suite m0     only T01, one round (the M0 harness proof)
 #   --suite perf   throughput: OasisSync RUN against Oasis's own COPY (tools/checkperf.py)
-#   --suite full   T01 T02 T03 T05 T06 T10, three rounds (rounds 2 and 3 = the AvailMem leak check)  [default]
+#   --suite t19    the AvailMem bisection of T19 (tools/checkt19.py): one stage at a time, two rounds
+#   --suite t19full  the full M1 sequence with an AvailMem dump after every single command
+#   --suite full   T01-T06 T10 and the M2 tests T07 T08 T09 T11-T14 T19a, three rounds (rounds 2 and 3 = the
+#                  AvailMem leak check)  [default]
+#   --suite m2     only the M2 tests (T07 T08 T09 T11 T12 T13 T14 T19a), three rounds
+#   --only t01,t09 run just these tests (results in KICK-only); --rounds 1,2 choose the rounds
 #   --no-run       build disk, fixture and presets, but do not start the emulator
 #
-# Results (text only) are kept in tests/results/KICK[-m0]/. Exit status 1 when a check fails.
+# Results (text only, not tracked: tests/results/ is ignored) go to tests/results/KICK[-m0]/. Exit status 1 when a check fails.
 #
 # The boot disk borrows FailAt, Echo, FileNote, Protect and L:Ram-Handler from the Workbench 1.3 disk
 # ($WB13_ADF), and the "oasis" file manager (CMD TREE / CMD MEM dumps) from $OASIS_BIN. It is a local
@@ -20,10 +25,14 @@ cd "$(dirname "$0")"
 KICK=${1:-ks13}
 SUITE=full
 RUN=1
+ONLY=
+ROUNDSOPT=
 shift || true
 while [ $# -gt 0 ]; do
   case "$1" in
     --suite) SUITE=$2; shift ;;
+    --only) ONLY=$2; shift ;;
+    --rounds) ROUNDSOPT=$2; shift ;;
     --no-run) RUN=0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
@@ -36,10 +45,15 @@ OASIS_BIN=${OASIS_BIN:-$HOME/amiga-sw/oasis/build/oasis}
 LOCK=${EMU_LOCK:?set EMU_LOCK to the shared emulator lock file (one emulator job at a time, always under flock)}
 case "$SUITE" in
   m0)   TESTS=t01; ROUNDS=1; TAG=$KICK-m0 ;;
-  full) TESTS=t01,t02,t03,t05,t06,t10; ROUNDS=1,2,3; TAG=$KICK ;;
+  full) TESTS=t01,t02,t03,t05,t06,t10,t07,t08,t09,t11,t12a,t12b,t12c,t12d,t12e,t13a,t13b,t14,t19a; ROUNDS=1,2,3; TAG=$KICK ;;
+  m2)   TESTS=t07,t08,t09,t11,t12a,t12b,t12c,t12d,t12e,t13a,t13b,t14,t19a; ROUNDS=1,2,3; TAG=$KICK-m2 ;;
   perf) TESTS=; ROUNDS=1; TAG=$KICK-perf ;;
+  t19)  TESTS=; ROUNDS=1,2; TAG=$KICK-t19 ;;
+  t19full) TESTS=t01,t02,t03,t05,t06,t10; ROUNDS=1,2,3; TAG=$KICK-t19full ;;
   *) echo "unknown suite $SUITE" >&2; exit 2 ;;
 esac
+[ -z "$ONLY" ] || { TESTS=$ONLY; TAG=$TAG-only; }
+[ -z "$ROUNDSOPT" ] || ROUNDS=$ROUNDSOPT
 [ "$KICK" = ks13 ] || [ "$KICK" = ks31 ] || { echo "kick must be ks13 or ks31" >&2; exit 2; }
 [ -f "$OASIS_BIN" ] || { echo "need the Oasis binary at $OASIS_BIN (OASIS_BIN)" >&2; exit 2; }
 
@@ -47,9 +61,12 @@ esac
 if [ "$SUITE" = perf ]; then
   python3 tools/mkfixture.py "$SHARE" --icon build/oasissync.info --perf
   python3 tools/mkstartup.py --perf > build/startup-sequence
+elif [ "$SUITE" = t19 ]; then
+  python3 tools/mkfixture.py "$SHARE" --icon build/oasissync.info --t19
+  python3 tools/mkstartup.py --t19 > build/startup-sequence
 else
   python3 tools/mkfixture.py "$SHARE" --icon build/oasissync.info
-  python3 tools/mkstartup.py --tests "$TESTS" --rounds "$ROUNDS" > build/startup-sequence
+  python3 tools/mkstartup.py --tests "$TESTS" --rounds "$ROUNDS" $([ "$SUITE" = t19full ] && echo --memeach) > build/startup-sequence
 fi
 
 cp "$OASIS_BIN" build/oasis-ref
@@ -57,24 +74,33 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" -v "$(dirname "$WB13_ADF")
   "${AGK_TOOLCHAIN_IMAGE:-amigadev/crosstools:m68k-amigaos}" sh -euc "
   wb='/wb/$(basename "$WB13_ADF")'
   mkdir -p build/c
-  for c in FailAt Echo FileNote Protect; do xdftool \"\$wb\" read c/\$c build/c/\$c; done
+  for c in FailAt Echo FileNote Protect Rename Delete; do xdftool \"\$wb\" read c/\$c build/c/\$c; done
   xdftool \"\$wb\" read l/Ram-Handler build/c/Ram-Handler
   rm -f build/os-test.adf
   xdftool build/os-test.adf format OasisSyncTest ofs + boot install \
-    + write build/oasissync oasissync + write build/oasis-ref oasis + write build/ticks ticks \
+    + write build/oasissync oasissync + write build/oasissync-count oasissync-count + write build/oasis-ref oasis + write build/ticks ticks \
     + makedir c + write build/c/FailAt c/FailAt + write build/c/Echo c/Echo \
     + write build/c/FileNote c/FileNote + write build/c/Protect c/Protect \
+    + write build/c/Rename c/Rename + write build/c/Delete c/Delete \
     + makedir l + write build/c/Ram-Handler l/Ram-Handler \
-    + makedir s + write build/startup-sequence s/startup-sequence >/dev/null"
+    + makedir s + write build/startup-sequence s/startup-sequence >/dev/null
+  rm -f build/os-full.adf
+  xdftool build/os-full.adf format OasisFull ofs >/dev/null"
 
 mkdir -p "$PLAY"
 cp build/os-test.adf "$PLAY/os-test.adf"
+cp build/os-full.adf "$PLAY/os-full.adf"       # DF1: a small floppy for T08 (disk full)
 cp tools/emu-run.ps1 "$PLAY/emu-run.ps1"
 for k in ks13 ks31; do
   sed -e 's#^floppy0=.*#floppy0=J:\\amiga\\play\\oasissync\\os-test.adf#' \
       -e 's#^sound_output=.*#sound_output=none#' \
       -e "s#^; oasis test.*#; OasisSync test ($k)#" \
+      -e 's#^nr_floppies=.*#nr_floppies=3#' \
       "/mnt/j/amiga/presets/oasis-$k.uae" > "$PLAY/os-$k.uae"
+  # T07: a read-only directory volume ROV:; T08: DF1 = the small floppy; T14: DF2 = a drive with no disk
+  printf '%s\n' 'floppy1=J:\amiga\play\oasissync\os-full.adf' 'floppy1type=0' 'floppy2type=0' \
+    'filesystem2=ro,DH1:ROV:J:\amiga\share\os\ro,-128' 'uaehf1=dir,ro,DH1:ROV:J:\amiga\share\os\ro,-128' \
+    >> "$PLAY/os-$k.uae"
 done
 [ $RUN = 1 ] || { echo "ready: $PLAY/os-$KICK.uae"; exit 0; }
 
@@ -84,12 +110,23 @@ flock "$LOCK" powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'J:\amiga\
   -Config "J:\\amiga\\play\\oasissync\\os-$KICK.uae" -Done 'J:\amiga\share\os\out\done.txt' -Timeout 1500 || rc=$?
 [ $rc = 0 ] || echo "emulator run ended with status $rc (no done.txt = the test disk did not finish)"
 
-mkdir -p "tests/results/$TAG"
-rm -f tests/results/$TAG/*.txt
+# results are written to a temporary directory and then moved into place, never into tracked files
+mkdir -p tests/results
+tmpd=$(mktemp -d tests/results/.tmp.XXXXXX)
+trap 'rm -rf "$tmpd"' EXIT
+set +e
 if [ "$SUITE" = perf ]; then
-  python3 tools/checkperf.py "$SHARE" --kick "$KICK" --results "tests/results/$TAG" | tee "tests/results/$TAG/checkperf.log"
+  python3 tools/checkperf.py "$SHARE" --kick "$KICK" --results "$tmpd" | tee "$tmpd/checkperf.log"
+elif [ "$SUITE" = t19 ] || [ "$SUITE" = t19full ]; then
+  python3 tools/checkt19.py "$SHARE" --kick "$KICK" --results "$tmpd" | tee "$tmpd/checkt19.log"
 else
-  python3 tools/checksync.py "$SHARE" --kick "$KICK" --tests "$TESTS" --rounds "$ROUNDS" \
-    --results "tests/results/$TAG" | tee "tests/results/$TAG/checksync.log"
+  python3 tools/checksync.py "$SHARE" --kick "$KICK" --tests "$TESTS" --rounds "$ROUNDS"     --results "$tmpd" | tee "$tmpd/checksync.log"
 fi
-exit "${PIPESTATUS[0]}"
+rc=${PIPESTATUS[0]}
+set -e
+find "$tmpd" -type f -exec chmod 644 {} +
+chmod 755 "$tmpd"
+rm -rf "tests/results/$TAG"
+mv "$tmpd" "tests/results/$TAG"
+trap - EXIT
+exit "$rc"

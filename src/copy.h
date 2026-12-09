@@ -7,6 +7,8 @@
 
 #define OS_ABORTED 304L         /* our own "CTRL-C seen" result (dos.h has ERROR_BREAK only from V36) */
 
+extern ULONG os_abortafter;    /* test hook (RUN ... ABORTAFTER n): raise CTRL-C after n buffer blocks, 0 = off */
+extern ULONG os_blocks;        /* buffer blocks written in this run */
 extern ULONG os_memlow;         /* smallest AvailMem(MEMF_ANY) seen while a copy was in progress */
 
 BOOL os_aborted(void);         /* CTRL-C was sent to this task (checked between buffer blocks) */

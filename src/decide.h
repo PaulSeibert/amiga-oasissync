@@ -31,4 +31,9 @@ long os_stamp_diff(const struct OsStamp *a, const struct OsStamp *b);
 int os_decide(int have_target, const struct OsStamp *src, long srcsize, const struct OsStamp *tgt, long tgtsize,
               long tol_secs);
 
+/* The prune safety brake (SPEC section 4.6): may a prune that removes `cand` of the target's `total`
+ * files go ahead under MAXPRUNE `maxpct` percent? Allowed when nothing is removed, when the limit is
+ * 100 or more, or when cand * 100 <= maxpct * total (so exactly the limit is allowed). */
+int os_prune_allowed(unsigned long cand, unsigned long total, unsigned long maxpct);
+
 #endif

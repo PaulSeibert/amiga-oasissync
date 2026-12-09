@@ -11,6 +11,7 @@
 #include "copy.h"
 
 ULONG os_memlow = 0xFFFFFFFFUL;
+ULONG os_abortafter, os_blocks;
 
 BOOL os_aborted(void)
 {
@@ -64,6 +65,11 @@ LONG os_copy_to_temp(const char *src, const char *tmp, const struct FileInfoBloc
             break;
         }
         total += n;
+        os_blocks++;
+        if (os_abortafter && os_blocks >= os_abortafter) {
+            os_abortafter = 0;                          /* once: the break is raised as a keyboard CTRL-C would be */
+            Signal(FindTask(NULL), SIGBREAKF_CTRL_C);
+        }
         if ((ULONG)n == total) {                        /* both files open, first block through: the peak */
             ULONG m = AvailMem(MEMF_ANY);
             if (m < os_memlow)

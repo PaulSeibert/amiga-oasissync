@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make the OasisSync test fixture in the emulator's Work: folder (SPEC section 11).
 
-    mkfixture.py SHARE [--perf] [--icon FILE]
+    mkfixture.py SHARE [--perf] [--t19] [--icon FILE]
 
 Creates SHARE/os/ with
     src/            the source tree: planted dates, every size class the engine must handle
@@ -11,6 +11,8 @@ Creates SHARE/os/ with
                     states and the action the engine must take for every file of every test
 --perf additionally makes SHARE/os/perf/src (a throughput set: one 1 MB file and 100 small ones)
 and the empty targets SHARE/os/perf/a..d.
+
+--t19 additionally makes SHARE/os/t19 (tiny trees for the AvailMem bisection of T19).
 
 Dates are fixed so a kept date and a copied date are easy to tell apart. Comments and protection
 bits cannot be planted from the PC: the boot disk sets them with FileNote and Protect, and the
@@ -26,7 +28,8 @@ import time
 
 BASE = int(time.mktime((2001, 2, 3, 4, 5, 6, 0, 0, -1)))
 ROUNDS = (1, 2, 3)
-TESTS = ('t01', 't03', 't05', 't06', 't10')
+TESTS = ('t01', 't03', 't05', 't06', 't10',
+         't09a', 't09b', 't11', 't12a', 't12b', 't12c', 't12d', 't12e', 't13a', 't13b', 't14', 't19a')
 
 
 def det(n, seed):
@@ -132,6 +135,27 @@ def main():
     for rd in ROUNDS:
         for t in TESTS:
             os.makedirs(os.path.join(root, 'r%d' % rd, t))
+    # M2 plants: files that exist on the target only ("extras"), and a stale/old state to replace
+    EX5 = [('extra1.txt', b'only on the target 1\n'), ('x/extra2.txt', b'only on the target 2\n'),
+           ('sub/extra3.txt', b'only on the target 3\n'), ('extra4.bin', b'only on the target 4\n'),
+           ('d8/a/extra5.txt', b'only on the target 5\n')]
+    for rel, data in EX5:
+        for t in ('t11', 't12b', 't12c', 't13b'):
+            plant(t, rel, data, 5, 'extra file on the target (not on the source)')
+    plant('t12a', 'extra.txt', b'only on the target\n', 5, 'extra file')
+    plant('t12a', 'gone/f.txt', b'in a drawer only on the target\n', 5, 'extra file in an extra drawer')
+    plant('t12a', 'old.txt.bak', b'a backup of a file that is gone\n', 5, 'a .bak is never pruned')
+    plant('t12d', 'extra.txt', b'only on the target\n', 5, 'extra file')
+    plant('t12e', 'extra.txt', b'only on the target\n', 5, 'extra file')
+    plant('t12e', 'gone/f.txt', b'in a drawer only on the target\n', 5, 'extra file in an extra drawer')
+    for t in ('t13a',):
+        plant(t, 'extra.txt', b'only on the target\n', 5, 'extra file')
+        plant(t, 'gone/f.txt', b'in a drawer only on the target\n', 5, 'extra file in an extra drawer')
+        plant(t, 'old.txt.bak', b'a backup of a file that is gone\n', 5, 'a .bak is never pruned')
+        plant(t, 'readme.txt', None, 0, 'equal date, same size')
+        plant(t, 'sub/a.txt', text('OLD a.txt\n', 500), -10, 'source newer by 10 s')
+        plant(t, 'sub/deeper/c.bin', det(len(files['sub/deeper/c.bin']), 'c'), 10, 'target newer by 10 s: conflict')
+    plant('t13b', 'readme.txt', None, 0, 'equal date, same size')
     # T03: source newer / equal / older, tolerance edges, size differs, backups
     plant('t03', 'readme.txt', None, 0, 'equal date, same size')
     plant('t03', 'sub/a.txt', text('OLD a.txt\n', 500), -10, 'source newer by 10 s')
@@ -182,6 +206,26 @@ def main():
     T['t10'] = {'src': '', 'actions': acts('copy', {'sub/a.txt': 'replace', 'd8/a/f.txt': 'skip'}),
                 'backup': {'sub/a.txt': 'sub/a.txt.bak'},
                 'gone': ['~osync.tmp', 'sub/~osync.old', 'sub/deeper/~osync.tmp', 'd8/a/~osync.old']}
+    allcopy = acts('copy', {})
+    copyall = lambda over: acts('copy', over)
+    T['t11'] = {'src': '', 'actions': allcopy, 'result': 5, 'noprune': True}
+    T['t12a'] = {'src': '', 'actions': allcopy, 'result': 5, 'prune': ['extra.txt', 'gone/f.txt', 'gone'],
+                 'prune_line': [2, 30, 10, 'removed 2 files, 1 drawers'], 'gone': ['extra.txt', 'gone/f.txt', 'gone']}
+    T['t12b'] = {'src': '', 'actions': allcopy, 'result': 5, 'prune': [],
+                 'prune_line': [5, 33, 10, 'SKIPPED']}
+    T['t12c'] = {'src': '', 'actions': allcopy, 'result': 5, 'args': 'MAXPRUNE 20',
+                 'prune': [r for r, _ in EX5] + ['x'], 'prune_line': [5, 33, 20, 'removed 5 files, 1 drawers'],
+                 'gone': [r for r, _ in EX5] + ['x']}
+    T['t12d'] = {'src': '', 'actions': allcopy, 'result': 5, 'prune': [], 'prune_line': [1, 29, 0, 'SKIPPED']}
+    T['t12e'] = {'src': '', 'actions': allcopy, 'abort': True}
+    t13over = {'readme.txt': 'skip', 'sub/a.txt': 'replace', 'sub/deeper/c.bin': 'conflict'}
+    T['t13a'] = {'src': '', 'actions': copyall(t13over), 'result': 5, 'prune': ['extra.txt', 'gone/f.txt', 'gone'],
+                 'prune_line': [2, 30, 10, 'removed 2 files, 1 drawers'], 'gone': ['extra.txt', 'gone/f.txt', 'gone'],
+                 'backup': {'sub/a.txt': 'sub/a.txt.bak'}}
+    T['t13b'] = {'src': '', 'actions': copyall({'readme.txt': 'skip'}), 'result': 5, 'prune': [],
+                 'prune_line': [5, 33, 10, 'SKIPPED']}
+    for t in ('t09a', 't09b', 't14', 't19a'):
+        T[t] = {'src': '', 'actions': {}}
     for t in TESTS:
         T[t]['plant'] = plants[t]
 
@@ -194,6 +238,35 @@ def main():
                 write(os.path.join(ps, 'd%d' % d, 'f%02d.dat' % i), det(n, 'p%d%d' % (d, i)), BASE + d * 100 + i)
         for k in 'abcd':
             os.makedirs(os.path.join(root, 'perf', k))
+    # M2: five 120 KB files (T08 disk full, T09 abort), a 400 KB filler for the floppy, and the content
+    # of the read-only volume ROV: (T07; the emulator mounts os/ro read-only)
+    s8 = os.path.join(root, 'src8')
+    man['src8'] = {}
+    for i in range(1, 6):
+        d = det(122880, 'f8%d' % i)
+        write(os.path.join(s8, 'f%d.bin' % i), d, BASE + i * 41)
+        man['src8']['f%d.bin' % i] = {'size': len(d), 'sha': sha(d), 'mtime': BASE + i * 41}
+    os.utime(s8, (BASE + 400000, BASE + 400000))
+    man['src8_dir'] = BASE + 400000
+    write(os.path.join(root, 'filler.bin'), det(400000, 'filler'), BASE)
+    man['ro'] = {}
+    for rel, data, dt in (('t07a/readme.txt', text('OLD readme on the read-only volume\n', 2000), -10),
+                          ('t07a/keep.txt', b'keep me\n', 0)):
+        write(os.path.join(root, 'ro', rel), data, BASE + dt)
+        man['ro'][rel] = {'size': len(data), 'sha': sha(data), 'mtime': BASE + dt}
+    if '--t19' in argv:
+        t = os.path.join(root, 't19')
+        os.makedirs(os.path.join(t, 'src0'))                      # an empty source drawer
+        write(os.path.join(t, 'src1', 'a.txt'), text('one file\n', 1000), BASE)
+        for rd in (1, 2):
+            r = os.path.join(t, 'r%d' % rd)
+            for d in ('e', 'o'):
+                os.makedirs(os.path.join(r, d))
+            write(os.path.join(r, 'p', 'a.txt'), text('older\n', 1000), BASE - 10)
+            write(os.path.join(r, 'q', 'a.txt'), text('older\n', 1000), BASE - 10)
+            write(os.path.join(r, 'q', 'a.txt.bak'), text('bak\n', 50), BASE - 99)
+            write(os.path.join(r, 'x1'), b'rename me\n', BASE)
+            write(os.path.join(r, 'x3'), b'note me\n', BASE)
     json.dump(man, open(os.path.join(root, 'manifest.json'), 'w'), indent=1, sort_keys=True)
     print('fixture: %d source files in %s' % (len(files), src))
 

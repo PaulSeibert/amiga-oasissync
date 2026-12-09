@@ -4,12 +4,21 @@
 #   shared    util/dos13/match are unchanged copies of Oasis's files (tests/check-shared.sh)
 #   errors    T21: ERROR_* values in src/errtab.c equal the toolchain's dos/dos.h (needs docker)
 #   banned    no V36+ call anywhere in src/ (tests/check-banned.sh), plus its self-test
+#   noalloc   dos_packet/dos_setdate allocate nothing per file (tests/check-noalloc.sh, SPEC section 8)
+#   prune     the MAXPRUNE brake (tests/test_prune.c)
+#   errmap    error number -> action table of SPEC section 4 (tests/test_errmap.c)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
 rc=0
 echo "== decide"
 if gcc -Wall -Wextra -Isrc -o build/test_decide tests/test_decide.c src/decide.c && build/test_decide; then :; else rc=1; fi
+echo "== prune brake"
+if gcc -Wall -Wextra -Isrc -o build/test_prune tests/test_prune.c src/decide.c && build/test_prune; then :; else rc=1; fi
+echo "== error mapping"
+if gcc -Wall -Wextra -Isrc -o build/test_errmap tests/test_errmap.c src/errtab.c && build/test_errmap; then :; else rc=1; fi
+echo "== no allocation per file"
+tests/check-noalloc.sh --selftest && tests/check-noalloc.sh || rc=1
 echo "== shared"
 tests/check-shared.sh || rc=1
 echo "== errors (T21)"

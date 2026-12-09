@@ -1,5 +1,7 @@
 /* Oasis - AmigaDOS helpers for Kickstart 1.3 (V33).
- * Written by Paul Seibert, (c) 2026 Desert Palms Software. */
+ * Written by Paul Seibert, (c) 2026 Desert Palms Software.
+ * Shared with Oasis b787858, patched: see docs/OASIS-PATCH.md (dos_packet and dos_setdate use one
+ * static packet, reply port and name buffer instead of allocating about 400 bytes per call). */
 #include <exec/memory.h>
 #include <dos/dos.h>
 #include <dos/dosextens.h>
@@ -201,15 +203,31 @@ BOOL dos_space(BPTR lock, const char *path, ULONG *freek, char *volname)
 
 /* ---- packets (1.3 has no DoPkt) --------------------------------------------------------- */
 
+/* One packet, one reply port and one name buffer for the whole run: dos_setdate is called for every
+ * file and nothing may be allocated per file (OasisSync SPEC section 8). Longword aligned (BSTR and
+ * BPTR arguments need it); one call at a time, which holds for a single process. */
+static struct StandardPacket pk_sp __attribute__((aligned(4)));
+static struct MsgPort pk_rp __attribute__((aligned(4)));
+static UBYTE pk_name[260 + sizeof(struct DateStamp)] __attribute__((aligned(4)));
+
+static void zero(void *p, int n)
+{
+    UBYTE *b = p;
+    while (n-- > 0)
+        *b++ = 0;
+}
+
 LONG dos_packet(struct MsgPort *port, LONG type, LONG a1, LONG a2, LONG a3, LONG a4, LONG *res2)
 {
-    struct StandardPacket *sp = AllocMem(sizeof(*sp), MEMF_PUBLIC | MEMF_CLEAR);
-    struct MsgPort *rp = AllocMem(sizeof(*rp), MEMF_PUBLIC | MEMF_CLEAR);
-    BYTE sig = -1;
+    struct StandardPacket *sp = &pk_sp;
+    struct MsgPort *rp = &pk_rp;
+    BYTE sig;
     LONG res1 = 0;
     *res2 = ERROR_NO_FREE_STORE;
-    if (sp && rp && (sig = AllocSignal(-1)) >= 0) {
+    if ((sig = AllocSignal(-1)) >= 0) {
         struct List *l = &rp->mp_MsgList;
+        zero(sp, sizeof(*sp));
+        zero(rp, sizeof(*rp));
         rp->mp_Node.ln_Type = NT_MSGPORT;
         rp->mp_Flags = PA_SIGNAL;
         rp->mp_SigBit = sig;
@@ -231,13 +249,8 @@ LONG dos_packet(struct MsgPort *port, LONG type, LONG a1, LONG a2, LONG a3, LONG
         GetMsg(rp);
         res1 = sp->sp_Pkt.dp_Res1;
         *res2 = sp->sp_Pkt.dp_Res2;
-    }
-    if (sig >= 0)
         FreeSignal(sig);
-    if (rp)
-        FreeMem(rp, sizeof(*rp));
-    if (sp)
-        FreeMem(sp, sizeof(*sp));
+    }
     return res1;
 }
 
@@ -245,7 +258,7 @@ LONG dos_setdate(const char *path, const struct DateStamp *ds)
 {
     static char dir[PATHMAX];        /* static: called from deep in a recursive copy */
     int i, cut = -1;
-    UBYTE *bname;
+    UBYTE *bname = pk_name;
     struct DateStamp *pds;
     BPTR lock;
     LONG err = 0, res2, n;
@@ -258,10 +271,8 @@ LONG dos_setdate(const char *path, const struct DateStamp *ds)
     n = slen(path + cut + 1);
     if (n > 255)
         return ERROR_INVALID_COMPONENT_NAME;
-    /* the name as a BSTR and the date, both in longword-aligned public memory */
-    bname = AllocMem(260 + sizeof(struct DateStamp), MEMF_PUBLIC | MEMF_CLEAR);
-    if (!bname)
-        return ERROR_NO_FREE_STORE;
+    /* the name as a BSTR and the date, both in the longword-aligned static buffer */
+    zero(bname, sizeof(pk_name));
     pds = (struct DateStamp *)(bname + 260);
     bname[0] = (UBYTE)n;
     CopyMem((APTR)(path + cut + 1), bname + 1, n);
@@ -273,7 +284,6 @@ LONG dos_setdate(const char *path, const struct DateStamp *ds)
         UnLock(lock);
     } else
         err = IoErr();
-    FreeMem(bname, 260 + sizeof(struct DateStamp));
     return err;
 }
 

@@ -31,7 +31,10 @@ struct Frame {
     UBYTE tmissing;              /* target drawer does not exist (DRY only) */
     UBYTE oldpending;            /* a leftover ~osync.old waits for its file */
     UBYTE changed;               /* something was written in this target drawer */
-    UBYTE pad;
+    UBYTE orphan;                /* prune: this target drawer is not on the source, all of it goes */
+    UBYTE phase;                 /* prune: 0 candidate files, 1 candidate drawers, 2 drawers that stay */
+    UBYTE rescan;                /* prune: scan this drawer again (after a removal) */
+    UBYTE kept;                  /* prune: something in this candidate drawer stays, so the drawer stays */
 };
 
 struct Work {
@@ -380,9 +383,11 @@ static void do_file(struct Frame *f)
         break;
     default:
         if (O->dry) {
-            if (act == DEC_COPY)
+            if (act == DEC_COPY) {
                 S->copied++;
-            else
+                if (!ends_with_nocase(name, ".bak"))
+                    S->dryadds++;                       /* the real run's target will have this file */
+            } else
                 S->replaced++;
             S->bytes += fib->fib_Size;
             fmt(line, "WOULD %s %s\n", act == DEC_COPY ? "COPY" : "REPLACE", rel);
@@ -453,6 +458,254 @@ static void walk(void)
     }
 }
 
+/* ---- prune (SPEC section 4.6) ------------------------------------------------------------- */
+
+/* The target is walked a second time, after a copy phase without errors. Target entries that are not
+ * on the source are the candidates. Pass 1 only counts (files in the target, candidate files and
+ * drawers); the brake decides on those numbers; pass 2 removes (or, with DRY, only reports).
+ * Removing while a drawer is being listed is not safe on every handler, so a drawer is scanned in
+ * phases and scanned again after every removal: phase 0 removes the candidate files, phase 1 the
+ * candidate drawers (their contents first), phase 2 only descends into the drawers that stay.
+ * Names that are never pruned: our own working names and every file called *.bak (the backups of
+ * SPEC 4.5: a drawer that holds one stays too). The frames and the copy buffer's work area are
+ * reused; nothing is allocated. */
+
+enum { PM_COUNT, PM_DELETE, PM_LIST };
+
+/* 1 = the target entry (path dp, its twin sp on the source) is not on the source, 0 = it is, -1 = error */
+static int absent(const struct Frame *f)
+{
+    LONG err;
+    if (f->orphan)
+        return 1;
+    if (kind(sp, &W->tfib, &err) >= 0)
+        return 0;
+    if (err) {
+        report_error(err, relname());
+        return -1;
+    }
+    return 1;
+}
+
+/* the candidate drawer whose path is in dp is empty now (or only listed): remove it */
+static void prune_drawer(struct Frame *f, int mode)
+{
+    const char *rel = relname();
+    if (mode == PM_COUNT)
+        S->pdirs++;
+    else if (mode == PM_LIST) {
+        S->prunedirs++;
+        fmt(line, "WOULD PRUNE %s (drawer)\n", rel);
+        say(line);
+    } else if (DeleteFile((STRPTR)dp)) {
+        S->prunedirs++;
+        f->rescan = 1;
+        fmt(line, "PRUNE %s (drawer)\n", rel);
+        say(line);
+    } else
+        report_error(IoErr() ? IoErr() : ERROR_DIRECTORY_NOT_EMPTY, rel);
+}
+
+static void prune_walk(int mode)
+{
+    struct Frame *f, *nf;
+    int top = 0, a, isdir, nor;
+    const char *name;
+    LONG e;
+
+    scopy(sp, O->src, PATHMAX);
+    scopy(dp, O->dst, PATHMAX);
+    f = &W->fr[0];
+    f->slen = slen(sp);
+    f->dlen = slen(dp);
+    f->orphan = f->kept = 0;
+    f->phase = mode == PM_DELETE ? 0 : 2;
+    f->rescan = 1;
+    if (!(f->lock = Lock((STRPTR)dp, SHARED_LOCK)))
+        return;                                         /* DRY: the target drawer is not there yet */
+    for (;;) {
+        f = &W->fr[top];
+        if (!stop && os_aborted()) {
+            S->aborted = 1;
+            stop = 1;
+            say("ABORTED by CTRL-C\n");
+        }
+        if (stop) {
+            int i;
+            for (i = top; i >= 0; i--) {
+                UnLock(W->fr[i].lock);
+                W->fr[i].lock = 0;
+            }
+            return;
+        }
+        if (f->rescan) {
+            f->rescan = 0;
+            if (!Examine(f->lock, &f->fib)) {
+                sp[f->slen] = 0;
+                dp[f->dlen] = 0;
+                report_error(IoErr() ? IoErr() : ERROR_OBJECT_NOT_FOUND, relname());
+                stop = 1;
+                continue;
+            }
+        }
+        sp[f->slen] = 0;
+        dp[f->dlen] = 0;
+        if (!ExNext(f->lock, &f->fib)) {
+            e = IoErr();
+            if (e != ERROR_NO_MORE_ENTRIES) {
+                report_error(e, relname());
+                stop = 1;
+                continue;
+            }
+            if (f->phase < 2) {                         /* next phase: the same drawer once more */
+                f->phase++;
+                f->rescan = 1;
+                continue;
+            }
+            UnLock(f->lock);                            /* the drawer is done */
+            f->lock = 0;
+            if (top == 0)
+                return;
+            top--;
+            nf = f;
+            f = &W->fr[top];
+            sp[f->slen] = 0;
+            dp[f->dlen] = 0;
+            if (nf->orphan) {
+                if (nf->kept) {
+                    if (f->orphan)
+                        f->kept = 1;
+                } else if (extend(sp, (const char *)f->fib.fib_FileName) && extend(dp, (const char *)f->fib.fib_FileName)) {
+                    prune_drawer(f, mode);
+                    sp[f->slen] = 0;
+                    dp[f->dlen] = 0;
+                }
+            }
+            continue;
+        }
+        name = (const char *)f->fib.fib_FileName;
+        isdir = f->fib.fib_DirEntryType > 0;
+        if (!nocase_cmp(name, TMPNAME) || !nocase_cmp(name, OLDNAME) || !nocase_cmp(name, OLDPARK))
+            continue;
+        if (!isdir && ends_with_nocase(name, ".bak")) {  /* backups are never pruned */
+            if (f->orphan)
+                f->kept = 1;
+            continue;
+        }
+        if (!extend(sp, name) || !extend(dp, name)) {
+            report_error(ERROR_INVALID_COMPONENT_NAME, "(path too long)");
+            stop = 1;
+            continue;
+        }
+        if ((a = absent(f)) < 0) {
+            stop = 1;
+            continue;
+        }
+        if (!isdir) {
+            if (mode == PM_COUNT) {
+                S->ptot++;
+                if (a)
+                    S->pcand++;
+            } else if (a && (mode == PM_LIST || f->phase == 0)) {
+                const char *rel = relname();
+                if (mode == PM_LIST) {
+                    S->pruned++;
+                    fmt(line, "WOULD PRUNE %s\n", rel);
+                    say(line);
+                } else if (DeleteFile((STRPTR)dp)) {
+                    S->pruned++;
+                    f->rescan = 1;
+                    fmt(line, "PRUNE %s\n", rel);
+                    say(line);
+                } else {
+                    report_error(IoErr() ? IoErr() : ERROR_DELETE_PROTECTED, rel);
+                    if (f->orphan)
+                        f->kept = 1;
+                }
+            }
+            continue;
+        }
+        nor = f->orphan || a;                           /* a drawer: does it go, or only its contents? */
+        if (mode == PM_DELETE && (f->phase == 0 || (f->phase == 1) != nor))
+            continue;
+        if (top + 1 >= OS_MAXDEPTH) {
+            report_error(ERROR_TOO_MANY_LEVELS, relname());
+            stop = 1;
+            continue;
+        }
+        nf = &W->fr[top + 1];
+        nf->slen = slen(sp);
+        nf->dlen = slen(dp);
+        nf->orphan = nor;
+        nf->kept = 0;
+        nf->phase = mode == PM_DELETE ? 0 : 2;
+        nf->rescan = 1;
+        if (!(nf->lock = Lock((STRPTR)dp, SHARED_LOCK))) {
+            report_error(IoErr() ? IoErr() : ERROR_OBJECT_NOT_FOUND, relname());
+            stop = 1;
+            continue;
+        }
+        top++;
+    }
+}
+
+static void prune(void)
+{
+    ULONG total;
+    int mode = O->dry ? PM_LIST : PM_DELETE;
+
+    prune_walk(PM_COUNT);
+    if (stop)
+        return;
+    total = S->ptot + S->dryadds;                       /* DRY: the files the copy phase would have added */
+    if (!os_prune_allowed(S->pcand, total, O->maxprune)) {
+        S->pskipped = 1;
+        fmt(line, "Prune candidates %ld of %ld files, limit %ld percent: SKIPPED (over MAXPRUNE, nothing was removed)\n",
+            S->pcand, total, O->maxprune);
+        say(line);
+        return;
+    }
+    if (S->pcand || S->pdirs)
+        prune_walk(mode);
+    fmt(line, "Prune candidates %ld of %ld files, limit %ld percent: %s %ld files, %ld drawers\n", S->pcand, total,
+        O->maxprune, O->dry ? "would remove" : "removed", S->pruned, S->prunedirs);
+    say(line);
+}
+
+/* ---- volumes ------------------------------------------------------------------------------ */
+
+/* SPEC 4.7: probe the volume of a path with Lock before the job. A volume that is missing (stick
+ * unplugged, no disk in the drive) skips the whole job; pr_WindowPtr is -1 (dos_quiet), so no
+ * "please insert" requester can appear and freeze the caller. TRUE = go on. */
+static BOOL probe(const char *path, const char *what)
+{
+    char root[PATHMAX];
+    BPTR l;
+    LONG err;
+    int i;
+    const char *nm;
+
+    for (i = 0; path[i] && path[i] != ':'; i++)
+        ;
+    if (!path[i] || i + 2 > PATHMAX)
+        return TRUE;                                    /* no volume part: the current drawer */
+    scopy(root, path, i + 2);                           /* "DH0:" */
+    if ((l = Lock((STRPTR)root, SHARED_LOCK))) {
+        UnLock(l);
+        return TRUE;
+    }
+    err = IoErr();
+    if (os_erraction(err) != ES_SKIPJOB)
+        return TRUE;                                    /* anything else is found by the walk */
+    S->errors++;
+    nm = os_errname(err);
+    fmt(line, "ERROR %ld %s %s\n", err, nm ? nm : dos_errstr(err), root);
+    say(line);
+    fmt(line, "SKIPJOB the %s volume is not available, nothing was done (the next wake tries again)\n", what);
+    say(line);
+    return FALSE;
+}
+
 /* ---- one run ------------------------------------------------------------------------------ */
 
 int sync_run(const struct SyncOpts *o, struct SyncStats *st)
@@ -471,6 +724,12 @@ int sync_run(const struct SyncOpts *o, struct SyncStats *st)
         z[i] = 0;
     DateStamp(&t0);
     dos_quiet(TRUE);                                    /* pr_WindowPtr = -1: no requester can freeze us */
+    os_abortafter = o->abortafter;
+    os_blocks = 0;
+    if (!probe(o->src, "source") || !probe(o->dst, "target")) {
+        rc = 10;
+        goto out;
+    }
     mem0 = AvailMem(MEMF_ANY);
     bufsize = o->bufsize ? o->bufsize : OS_BUFDEF;
     if (bufsize < OS_BUFMIN)
@@ -535,7 +794,13 @@ int sync_run(const struct SyncOpts *o, struct SyncStats *st)
     }
     walk();
     ran = 1;
-    if (S->conflicts || S->badnames)
+    if (o->prune) {                                     /* only after a copy phase that finished without error */
+        if (S->errors || S->aborted || stop)
+            say("PRUNESKIP the copy phase did not finish without error, nothing was pruned\n");
+        else
+            prune();
+    }
+    if (S->conflicts || S->badnames || S->pskipped)
         rc = 5;
     if (S->errors || S->aborted)
         rc = 10;
@@ -545,6 +810,8 @@ out:
         W = 0;
     }
     dos_quiet(FALSE);
+    if (o->abortafter)
+        SetSignal(0L, SIGBREAKF_CTRL_C);                /* the test's own break must not stop the caller's script */
     DateStamp(&t1);
     stampof(&s0, &t0);
     stampof(&s1, &t1);
@@ -563,8 +830,8 @@ out:
         fmt(line, "Allocs %ld\n", os_nalloc);
         say(line);
 #endif
-        fmt(line, "Result %ld\n", rc);
-        say(line);
     }
+    fmt(line, "Result %ld\n", rc);
+    say(line);
     return rc;
 }

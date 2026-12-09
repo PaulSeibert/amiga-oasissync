@@ -14,18 +14,26 @@ struct SyncOpts {
     int backup;                 /* keep name.bak when a file is replaced (and the name fits 30) */
     long tolerance;             /* seconds */
     ULONG bufsize;
+    int prune;                  /* after a clean copy phase remove target files that are not on the source */
+    ULONG maxprune;             /* the brake: percent of the target's files a prune may remove (default 10) */
+    ULONG abortafter;           /* test only: raise CTRL-C after this many buffer blocks (0 = off) */
 };
 
 struct SyncStats {
     ULONG seen, copied, replaced, skipped, conflicts, badnames, errors, drawers, bytes;
     ULONG restored, cleaned, nobackup;
+    ULONG pcand, ptot, pdirs;   /* prune: candidate files, files in the target, candidate drawers */
+    ULONG pruned, prunedirs;    /* files and drawers removed (or, in DRY, that would be) */
+    ULONG dryadds;              /* DRY: files the copy phase would add (the real run's target has them) */
+    int pskipped;               /* the brake held the prune back */
     ULONG bufsize, workarea;    /* what was really used */
     ULONG memdrop;              /* largest drop of AvailMem(MEMF_ANY) seen during the run */
     LONG ticks;                 /* elapsed, 1/50 s */
     int aborted;
 };
 
-/* Exit code: 0 all done, 5 warnings (conflicts, names skipped), 10 errors, 20 fatal (bad drawers,
+/* Exit code: 0 all done, 5 warnings (conflicts, names skipped, prune held back by the brake), 10 errors
+ * (also: a volume is missing and the job was skipped, a disk is full, CTRL-C), 20 fatal (bad drawers,
  * no memory). Prints one line per event and a summary to the current output. */
 int sync_run(const struct SyncOpts *o, struct SyncStats *st);
 

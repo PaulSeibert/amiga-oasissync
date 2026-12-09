@@ -13,10 +13,14 @@
 ULONG os_memlow = 0xFFFFFFFFUL;
 ULONG os_abortafter, os_blocks;
 
+BOOL (*os_pollhook)(void);
+
 BOOL os_aborted(void)
 {
     struct Task *me = FindTask(NULL);
-    return (me->tc_SigRecvd & SIGBREAKF_CTRL_C) != 0;
+    if (me->tc_SigRecvd & SIGBREAKF_CTRL_C)
+        return TRUE;
+    return os_pollhook && os_pollhook();
 }
 
 BOOL os_exists(const char *path)

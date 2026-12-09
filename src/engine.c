@@ -11,6 +11,7 @@
 #include <proto/exec.h>
 #include <proto/dos.h>
 #include "util.h"
+#include "match.h"
 #include "dos13.h"
 #include "decide.h"
 #include "errtab.h"
@@ -58,11 +59,28 @@ ULONG os_nalloc;                 /* test build only: AllocMem calls of this prog
 
 /* ---- output ------------------------------------------------------------------------------ */
 
+void (*sync_sink)(const char *line);
+
 static void say(const char *s)
 {
-    BPTR o = Output();
+    BPTR o;
+    if (sync_sink) {
+        sync_sink(s);
+        return;
+    }
+    o = Output();
     if (o)
         Write(o, (APTR)s, slen(s));
+}
+
+/* does an EXCLUDE pattern of the job match this name? (SPEC 4.11: the whole name, no case, AmigaDOS wildcards) */
+static BOOL excluded(const char *name)
+{
+    int i;
+    for (i = 0; i < O->nexcl; i++)
+        if (match(O->excl[i], name))
+            return TRUE;
+    return FALSE;
 }
 
 static const char *relname(void)
@@ -437,6 +455,8 @@ static void walk(void)
         }
         sp[f->slen] = 0;
         dp[f->dlen] = 0;
+        if (O->nexcl && excluded((const char *)f->fib.fib_FileName))
+            continue;                                   /* EXCLUDE: not seen, not copied (a drawer is not entered) */
         if (!extend(sp, (const char *)f->fib.fib_FileName) || !extend(dp, (const char *)f->fib.fib_FileName)) {
             sp[f->slen] = 0;
             dp[f->dlen] = 0;
@@ -587,8 +607,8 @@ static void prune_walk(int mode)
         isdir = f->fib.fib_DirEntryType > 0;
         if (!nocase_cmp(name, TMPNAME) || !nocase_cmp(name, OLDNAME) || !nocase_cmp(name, OLDPARK))
             continue;
-        if (!isdir && ends_with_nocase(name, ".bak")) {  /* backups are never pruned */
-            if (f->orphan)
+        if ((!isdir && ends_with_nocase(name, ".bak")) || (O->nexcl && excluded(name))) {
+            if (f->orphan)                              /* backups and excluded names are never pruned */
                 f->kept = 1;
             continue;
         }

@@ -11,7 +11,10 @@ extern ULONG os_abortafter;    /* test hook (RUN ... ABORTAFTER n): raise CTRL-C
 extern ULONG os_blocks;        /* buffer blocks written in this run */
 extern ULONG os_memlow;         /* smallest AvailMem(MEMF_ANY) seen while a copy was in progress */
 
-BOOL os_aborted(void);         /* CTRL-C was sent to this task (checked between buffer blocks) */
+/* A run is cut short by CTRL-C to this task or, when set, by the daemon's hook (a STOP or ABORT message
+ * arrived). The hook may serve the command port; it returns TRUE to abort. */
+extern BOOL (*os_pollhook)(void);
+BOOL os_aborted(void);         /* CTRL-C was sent to this task, or the hook says so (checked between buffer blocks) */
 
 /* Copy the file `src` (described by fib) to the NEW file `tmp`: read in blocks of `bufsize`, check
  * that exactly fib_Size bytes arrived and that the written file has that size (tfib is scratch),

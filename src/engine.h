@@ -17,6 +17,8 @@ struct SyncOpts {
     int prune;                  /* after a clean copy phase remove target files that are not on the source */
     ULONG maxprune;             /* the brake: percent of the target's files a prune may remove (default 10) */
     ULONG abortafter;           /* test only: raise CTRL-C after this many buffer blocks (0 = off) */
+    const char *const *excl;    /* EXCLUDE patterns (AmigaDOS wildcards, match.c): such names are neither copied nor pruned */
+    int nexcl;
 };
 
 struct SyncStats {
@@ -36,5 +38,9 @@ struct SyncStats {
  * (also: a volume is missing and the job was skipped, a disk is full, CTRL-C), 20 fatal (bad drawers,
  * no memory). Prints one line per event and a summary to the current output. */
 int sync_run(const struct SyncOpts *o, struct SyncStats *st);
+
+/* Where the lines go. NULL (the default) = the current output; the daemon sets a function that writes
+ * them to its log. */
+extern void (*sync_sink)(const char *line);
 
 #endif

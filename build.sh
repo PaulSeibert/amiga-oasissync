@@ -3,6 +3,8 @@
 #   build/oasissync        the program          build/oasissync.info   its Workbench icon
 #   build/oasissync-count  the same program with an AllocMem counter (test T19a only, never shipped)
 #   build/ticks            test helper (prints the DateStamp; used to time runs on the test disk)
+#   build/wbstart, build/spin, build/ipcsend, build/tstate  test helpers: start a program as Workbench does (T20);
+#                          the idle-cost meter and a task list (T18); one raw message to OasisSync.port (T16)
 # Needs Docker (amigadev/crosstools:m68k-amigaos: bebbo GCC + xdftool) and Python 3.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -14,7 +16,11 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" -w /src \
     -ffunction-sections -fdata-sections -Wl,--gc-sections \
     ${OSYNC_CFLAGS:-} -o build/oasissync src/*.c
   m68k-amigaos-gcc -mcrt=nix13 -m68000 -Os -Wall -s -o build/ticks tools/ticks.c
+  m68k-amigaos-gcc -mcrt=nix13 -m68000 -Os -Wall -s -o build/wbstart tools/wbstart.c
+  m68k-amigaos-gcc -mcrt=nix13 -m68000 -Os -Wall -s -o build/spin tools/spin.c
+  m68k-amigaos-gcc -mcrt=nix13 -m68000 -Os -Wall -s -Isrc -o build/ipcsend tools/ipcsend.c src/util.c
+  m68k-amigaos-gcc -mcrt=nix13 -m68000 -Os -Wall -s -Isrc -o build/tstate tools/tstate.c src/util.c
   m68k-amigaos-gcc -mcrt=nix13 -m68000 -Os -Wall -Wextra -Wno-unused-parameter -s -Isrc \
     -ffunction-sections -fdata-sections -Wl,--gc-sections \
     -DOSYNC_COUNT_ALLOC -include tools/countalloc.h -o build/oasissync-count src/*.c'
-ls -l build/oasissync build/oasissync-count build/ticks
+ls -l build/oasissync build/oasissync-count build/ticks build/wbstart build/spin build/ipcsend build/tstate

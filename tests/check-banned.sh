@@ -23,5 +23,5 @@ if [ "${1:-}" = "--selftest" ]; then
   if [ $r1 = 1 ] && [ $r2 = 0 ]; then echo "PASS selftest: planted ExAll and Printf found, comment ignored"; exit 0; fi
   echo "FAIL selftest (bad=$r1 ok=$r2)"; exit 1
 fi
-if scan src/*.c src/*.h tools/ticks.c; then echo "PASS no banned (V36+) call in src/"; exit 0; fi
+if scan src/*.c src/*.h tools/ticks.c tools/wbstart.c tools/spin.c tools/ipcsend.c tools/tstate.c; then echo "PASS no banned (V36+) call in src/"; exit 0; fi
 echo "FAIL banned calls above"; exit 1

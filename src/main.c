@@ -1,16 +1,22 @@
 /* OasisSync: a quiet one-way folder mirror for AmigaOS 1.3 (V33) and later.
  * Written by Paul Seibert, (c) 2026 Desert Palms Software. Freeware.
  *
- * "OasisSync RUN source target [DRY] [PRUNE] [MAXPRUNE n]" runs one mirror without prefs or daemon
- * (the test and ad-hoc command, SPEC section 3). The daemon commands come with M3. */
+ * Roles (SPEC section 3): START = the background daemon (also from the Workbench icon); NOW, DRY, STATUS,
+ * PAUSE, RESUME, ABORT, RELOAD, STOP = control it; RUN = one ad-hoc mirror without prefs or daemon;
+ * ABOUT and the hidden PALMS. */
 #include <exec/types.h>
 #include <dos/dos.h>
+#include <proto/exec.h>
 #include <proto/dos.h>
 #include "util.h"
 #include "engine.h"
+#include "proto.h"
+#include "version.h"
+#include "about.h"
+#include "daemon.h"
 
 static const char version[] __attribute__((used)) =
-    "$VER: OasisSync 0.3 (9.12.2026) (c) 2026 Desert Palms Software, by Paul Seibert. Freeware.";
+    "$VER: OasisSync " OSYNC_VER " (" OSYNC_DATE ") " OSYNC_COPY;
 
 static void say(const char *s)
 {
@@ -20,13 +26,17 @@ static void say(const char *s)
 }
 
 static const char usage[] =
-    "OasisSync 0.3 - (c) 2026 Desert Palms Software, by Paul Seibert. Freeware.\n"
-    "Usage: OasisSync RUN <source> <target> [DRY] [PRUNE [MAXPRUNE <percent>]]\n"
-    "  mirrors the source drawer into the target drawer once: copies what is missing or newer,\n"
-    "  never overwrites a newer target file (CONFLICT), never writes to the source.\n"
-    "  DRY reports what would happen and changes nothing.\n"
-    "  PRUNE removes target files that are not on the source, only after a copy phase without\n"
-    "  errors and only if that is at most MAXPRUNE percent of the target's files (default 10).\n";
+    "OasisSync " OSYNC_VER " - " OSYNC_COPY "\n"
+    "Usage: OasisSync START [PREFS <file>] [PRIORITY <n>]   the background daemon (Run >NIL: ...)\n"
+    "       OasisSync NOW [<job>]     mirror now (every job, or one); works without the daemon too\n"
+    "       OasisSync DRY [<job>]     report what a run would do, change nothing\n"
+    "       OasisSync STATUS | PAUSE | RESUME | ABORT | RELOAD | STOP    control the daemon\n"
+    "       OasisSync RUN <source> <target> [DRY] [PRUNE [MAXPRUNE <percent>]]\n"
+    "       OasisSync ABOUT\n"
+    "Jobs and options are read from S:OasisSync.prefs (see the readme).\n"
+    "A mirror copies what is missing or newer, never overwrites a newer target file (CONFLICT),\n"
+    "never writes to the source. PRUNE removes target files that are not on the source, only\n"
+    "after a copy phase without errors and only if that is at most MAXPRUNE percent (default 10).\n";
 
 /* a decimal number, at most `max`; no sign, no spaces */
 static BOOL number(const char *s, ULONG max, ULONG *v)
@@ -45,38 +55,97 @@ static BOOL number(const char *s, ULONG max, ULONG *v)
     return TRUE;
 }
 
-int main(int argc, char **argv)
+/* a priority -10..0 */
+static BOOL priority(const char *s, int *v)
+{
+    ULONG n;
+    BOOL neg = *s == '-';
+    if (neg)
+        s++;
+    if (!number(s, 10, &n) || (!neg && n))
+        return FALSE;
+    *v = neg ? -(int)n : 0;
+    return TRUE;
+}
+
+static int run_cmd(int argc, char **argv)
 {
     static struct SyncStats st;
     struct SyncOpts o;
     int i;
 
-    if (argc >= 4 && !nocase_cmp(argv[1], "RUN")) {
-        o.src = argv[2];
-        o.dst = argv[3];
-        o.dry = 0;
-        o.backup = 1;
-        o.tolerance = 2;
-        o.bufsize = 0;
-        o.prune = 0;
-        o.maxprune = 10;
-        o.abortafter = 0;
-        for (i = 4; i < argc; i++) {
-            if (!nocase_cmp(argv[i], "DRY"))
-                o.dry = 1;
-            else if (!nocase_cmp(argv[i], "PRUNE"))
-                o.prune = 1;
-            else if (!nocase_cmp(argv[i], "MAXPRUNE") && i + 1 < argc && number(argv[i + 1], 100, &o.maxprune))
-                i++;
-            else if (!nocase_cmp(argv[i], "ABORTAFTER") && i + 1 < argc && number(argv[i + 1], 1000000UL, &o.abortafter))
-                i++;                                    /* test only: raise CTRL-C after n buffer blocks */
-            else {
-                say(usage);
-                return 20;
-            }
+    o.src = argv[2];
+    o.dst = argv[3];
+    o.dry = 0;
+    o.backup = 1;
+    o.tolerance = 2;
+    o.bufsize = 0;
+    o.prune = 0;
+    o.maxprune = 10;
+    o.abortafter = 0;
+    o.excl = 0;
+    o.nexcl = 0;
+    for (i = 4; i < argc; i++) {
+        if (!nocase_cmp(argv[i], "DRY"))
+            o.dry = 1;
+        else if (!nocase_cmp(argv[i], "PRUNE"))
+            o.prune = 1;
+        else if (!nocase_cmp(argv[i], "MAXPRUNE") && i + 1 < argc && number(argv[i + 1], 100, &o.maxprune))
+            i++;
+        else if (!nocase_cmp(argv[i], "ABORTAFTER") && i + 1 < argc && number(argv[i + 1], 1000000UL, &o.abortafter))
+            i++;                                        /* test only: raise CTRL-C after n buffer blocks */
+        else {
+            say(usage);
+            return 20;
         }
-        return sync_run(&o, &st);
     }
-    say(usage);
-    return argc > 1 && argv[1][0] != '?' ? 20 : 0;
+    return sync_run(&o, &st);
+}
+
+int main(int argc, char **argv)
+{
+    const char *cmd, *prefs = 0, *job = 0;
+    int i, op, prio = DM_NOPRIO;
+
+    if (argc == 0)                                      /* started from Workbench: argv is the WBStartup message */
+        return daemon_wb(argv);
+    if (argc < 2 || argv[1][0] == '?') {
+        say(usage);
+        return 0;
+    }
+    cmd = argv[1];
+    if (!nocase_cmp(cmd, "ABOUT")) {
+        about_show();
+        return 0;
+    }
+    if (!nocase_cmp(cmd, "PALMS")) {
+        palms_show();
+        return 0;
+    }
+    if (argc >= 4 && !nocase_cmp(cmd, "RUN"))
+        return run_cmd(argc, argv);
+    op = proto_opcode(cmd);
+    if (!op && nocase_cmp(cmd, "START") && nocase_cmp(cmd, "DRY")) {
+        say(usage);
+        return 20;
+    }
+    for (i = 2; i < argc; i++) {                        /* [PREFS file] [PRIORITY n] [job] */
+        if (!nocase_cmp(argv[i], "PREFS") && i + 1 < argc)
+            prefs = argv[++i];
+        else if (!nocase_cmp(argv[i], "PRIORITY") && i + 1 < argc && priority(argv[i + 1], &prio))
+            i++;
+        else if (!job && argv[i][0])
+            job = argv[i];
+        else {
+            say(usage);
+            return 20;
+        }
+    }
+    if (!nocase_cmp(cmd, "START"))
+        return daemon_start(prefs, prio);
+    if (!nocase_cmp(cmd, "DRY"))
+        return daemon_foreground(prefs, job, 1);
+    if (op == OSYNC_NOW && !FindPort((STRPTR)OSYNC_PORT))
+        return daemon_foreground(prefs, job, 0);        /* no daemon: run it here, once (SPEC 3) */
+    return daemon_command(op, job);
 }

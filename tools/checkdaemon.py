@@ -2,7 +2,8 @@
 """Check the results of `testsync.sh ks13|ks31 --suite daemon` on the PC (SPEC section 11: T15 T16 T17 T18 T19
 T20, the M3 daemon).
 
-    checkdaemon.py SHARE --kick ks13|ks31 [--results DIR]
+    checkdaemon.py SHARE --kick ks13|ks31 [--rounds N] [--results DIR]
+    checkdaemon.py --selftest
 
 SHARE is the emulator's Work: folder. Reads SHARE/os/out/dm-*.txt (what the boot disk wrote: the output of
 every control command, Oasis's CMD TREE and CMD MEM dumps, the daemon's log files) and the trees below
@@ -168,28 +169,55 @@ def phase_ipc():
           ipc('rep')[:100])
 
 
+# T19 leak rule (SPEC 8, DEVELOPMENT "ten rounds"): free memory after STOP, per round. Round 1 is the warm-up (first use of
+# the handler, 24 bytes of FAST RAM). From round 2 on the series may take ONE step of exactly ONEOFF_STEP bytes (one 512 byte
+# file-system buffer of KS3.1, which is the OS's and not ours) and must otherwise be flat. Chip memory never moves at all.
+ONEOFF_STEP = 512
+
+
+def leak_verdict(series):
+    """series = AvailMem after STOP for rounds 1..N (round 1 = warm-up, skipped). -> (ok, what)"""
+    s = series[1:]
+    steps = [(i + 2, s[i + 1] - s[i]) for i in range(len(s) - 1) if s[i + 1] != s[i]]
+    if not steps:
+        return True, 'flat from round 2 to round %d' % len(series)
+    if len(steps) == 1 and abs(steps[0][1]) == ONEOFF_STEP:
+        return True, 'one bounded step of %+d bytes into round %d, flat before and after' % (steps[0][1], steps[0][0])
+    return False, 'steps (round, bytes): %s' % steps
+
+
 def phase_memory():
-    ms = {r: (mem('r%d-running' % r), mem('r%d-after' % r)) for r in (1, 2, 3)}
+    n = c.rounds
+    ms = {r: (mem('r%d-running' % r), mem('r%d-after' % r)) for r in range(1, n + 1)}
     base = mem('base')
-    for r in (1, 2, 3):
+    for r in range(1, n + 1):
         info('AvailMem round %d: daemon running %s, after STOP %s' % (r, ms[r][0], ms[r][1]))
     info('AvailMem before the first start: %s' % base)
-    if all(ms[r][1] for r in (2, 3)):
-        check(ms[2][1] == ms[3][1], 'T19 AvailMem after STOP is the same after round 2 and round 3 (no leak per start/STOP cycle)',
-              '%s vs %s' % (ms[2][1], ms[3][1]))
+    if n >= 3 and all(ms[r][1] for r in range(1, n + 1)):
+        for k in ('chip', 'fast', 'total'):
+            ser = [ms[r][1][k] for r in range(1, n + 1)]
+            ok, what = leak_verdict(ser)
+            if k == 'chip':
+                ok = len(set(ser[1:])) == 1
+                what = 'chip memory is flat from round 2' if ok else 'chip memory moved: %s' % ser
+            check(ok, 'T19 %s after STOP over %d rounds: %s (round 1 is the warm-up; one 512 byte step at most, no growth)' % (
+                k.upper(), n, what), str(ser))
+            if k == 'total':
+                info('AvailMem total after STOP, per round: %s' % ser)
     else:
         check(False, 'T19 memory dumps present')
     if ms[1][1] and ms[2][1]:
         d = {k: ms[2][1][k] - ms[1][1][k] for k in ms[1][1]}
         info('AvailMem change from round 1 to round 2 after STOP (first-use cost, warm-up round): %s' % d)
-    if all(ms[3]):
-        d = {k: ms[3][1][k] - ms[3][0][k] for k in ms[3][1]}
-        info('resident while the daemon idles (AvailMem after STOP minus while running, round 3): %s' % d)
+    if all(ms[n]):
+        d = {k: ms[n][1][k] - ms[n][0][k] for k in ms[n][1]}
+        info('resident while the daemon idles (AvailMem after STOP minus while running, round %d): %s' % (n, d))
         c.resident = d
-    # T19 for a second STOP-start pair: the "running" reading is also stable between rounds 2 and 3
-    if ms[2][0] and ms[3][0]:
-        check(ms[2][0] == ms[3][0], 'T19 AvailMem with the daemon idling is the same in round 2 and round 3',
-              '%s vs %s' % (ms[2][0], ms[3][0]))
+    # the "running" reading is the same: the daemon holds the same memory in every round from round 2 (a one-off 512 byte
+    # step moves both readings together, so the resident figure above is the stable one)
+    run = [ms[r][0]['total'] - ms[r][1]['total'] for r in range(2, n + 1) if ms[r][0] and ms[r][1]]
+    if run:
+        check(len(set(run)) == 1, 'T19 resident size of the idle daemon (after STOP minus running) is the same in rounds 2-%d' % n, str(run))
 
 
 def phase_bad():
@@ -377,12 +405,33 @@ def phase_source():
     check(not bad, 'T04 the daemon sources are byte- and date-identical to the fixture on the PC', str(bad[:5]))
 
 
+def selftest():
+    flat = [1000, 900, 900, 900, 900]
+    cases = [('flat', flat, True), ('one 512 step down', [1000, 900, 900, 388, 388, 388], True),
+             ('one 512 step up', [1000, 900, 1412, 1412], True), ('the M3/M4 three-round case', [795008, 794496, 794496][:3], True),
+             ('leak 512 per round', [1000, 900, 388, -124, -636, -1148], False), ('leak 24 per round', [1000, 900, 876, 852, 828], False),
+             ('leak 512 per second round', [1000, 900, 900, 388, 388, -124], False), ('step of 24 bytes', [1000, 900, 876, 876], False),
+             ('step of 1024 bytes', [1000, 900, 900, -124], False), ('down then up again', [1000, 900, 388, 900], False)]
+    bad = 0
+    for name, ser, want in cases:
+        ok, what = leak_verdict(ser)
+        good = ok == want
+        bad += not good
+        print(('PASS ' if good else 'FAIL ') + 'selftest %s: verdict %s (%s)' % (name, 'green' if ok else 'RED', what))
+    return 1 if bad else 0
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('share')
+    ap.add_argument('share', nargs='?')
     ap.add_argument('--kick', default='ks13')
     ap.add_argument('--results')
+    ap.add_argument('--rounds', type=int, default=3, help='START/STOP rounds in the run (default 3)')
+    ap.add_argument('--selftest', action='store_true', help='prove the leak rule can fail, no results needed')
     a = ap.parse_args()
+    if a.selftest:
+        sys.exit(selftest())
+    c.rounds = a.rounds
     c.root = os.path.join(a.share, 'os')
     c.out = os.path.join(c.root, 'out')
     c.man = json.load(open(os.path.join(c.root, 'manifest.json')))
@@ -390,7 +439,7 @@ def main():
     print('== OasisSync daemon checks, %s' % a.kick)
     check(read(os.path.join(c.out, 'start.txt')) is not None, 'boot disk started')
     check(read(os.path.join(c.out, 'done.txt')) is not None, 'test script ran to the end')
-    for r in (1, 2, 3):
+    for r in range(1, c.rounds + 1):
         phase_lifecycle(r)
     phase_ipc()
     phase_memory()

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write the startup-sequence of the OasisSync test disk (AmigaDOS 1.3 syntax).
 
-    mkstartup.py [--tests t01,t02,...] [--rounds 1,2] [--perf] [--t19] [--daemon] [--snap]
+    mkstartup.py [--tests t01,t02,...] [--rounds 1,2] [--perf] [--t19] [--daemon [--rounds N]] [--snap]
 
 --daemon writes the M3 daemon suite (T15-T18, T20, ABOUT/PALMS): the daemon is started with
 "run >NIL: <NIL: oasissync START PREFS ..." and controlled with the same program; `wait` (Commodore's
@@ -126,7 +126,7 @@ def t19():
     sys.stdout.write('\n'.join(L) + '\n')
 
 
-def daemon():
+def daemon(nrounds=3):
     """the daemon suite. Round r = 1..3 repeats the start / NOW / PAUSE / STOP lifecycle on fresh targets so
     that AvailMem after round 2 and round 3 can be compared (a leak per start would show). The other phases
     run once: bad prefs, RELOAD, idle cost (T18), the 60 s schedule, STOP in the middle of a copy and its
@@ -156,7 +156,7 @@ def daemon():
     for t, d in (('src', D + '/src'), ('src2', D + '/src2'), ('src8', W + '/src8')):
         tree(d, 'before-' + t)
     mem('base')
-    for r in (1, 2, 3):
+    for r in range(1, nrounds + 1):
         R = 'r%d' % r
         bg('a-%s.prefs' % R)
         wait(3)
@@ -488,7 +488,7 @@ def main():
     if '--t19' in a:
         return t19()
     if '--daemon' in a:
-        return daemon()
+        return daemon(int(a[a.index('--rounds') + 1]) if '--rounds' in a else 3)
     if '--snap' in a:
         return snap()
     tests = a[a.index('--tests') + 1].split(',') if '--tests' in a else list(TESTS)

@@ -17,6 +17,7 @@
 #                  AvailMem leak check)  [default]
 #   --suite m2     only the M2 tests (T07 T08 T09 T11 T12 T13 T14 T19a), three rounds
 #   --only t01,t09 run just these tests (results in KICK-only); --rounds 1,2 choose the rounds
+#                  (daemon suite: --rounds 10 = ten START/STOP rounds, the leak loop; default 3)
 #   --no-run       build disk, fixture and presets, but do not start the emulator
 #
 # Results (text only, not tracked: tests/results/ is ignored) go to tests/results/KICK[-m0]/. Exit status 1 when a check fails.
@@ -60,6 +61,9 @@ case "$SUITE" in
 esac
 [ -z "$ONLY" ] || { TESTS=$ONLY; TAG=$TAG-only; }
 [ -z "$ROUNDSOPT" ] || ROUNDS=$ROUNDSOPT
+# daemon suite: --rounds N (a plain number) runs N START/STOP rounds (the ten-round leak loop); a list counts its entries
+DROUNDS=$(echo "$ROUNDS" | tr , " " | wc -w)
+case "$ROUNDS" in *,*) ;; *[!0-9]*|"") ;; *) DROUNDS=$ROUNDS ;; esac
 [ "$KICK" = ks13 ] || [ "$KICK" = ks31 ] || { echo "kick must be ks13 or ks31" >&2; exit 2; }
 [ -f "$OASIS_BIN" ] || { echo "need the Oasis binary at $OASIS_BIN (OASIS_BIN)" >&2; exit 2; }
 
@@ -70,10 +74,10 @@ if [ "$SUITE" = perf ]; then
   python3 tools/mkfixture.py "$SHARE" --icon build/oasissync.info --perf
   python3 tools/mkstartup.py --perf > build/startup-sequence
 elif [ "$SUITE" = daemon ]; then
-  python3 tools/mkfixture.py "$SHARE" --icon build/oasissync.info --daemon
+  python3 tools/mkfixture.py "$SHARE" --icon build/oasissync.info --daemon --rounds "$DROUNDS"
   cp build/oasissync "$SHARE/os/dm/wb/oasissync"              # the Workbench start: the program and an icon with tool types
   python3 tools/mkicon.py --tooltype 'PREFS=Work:os/dm/prefs/wb.prefs' --tooltype 'PRIORITY=-3' art/icon.txt "$SHARE/os/dm/wb/oasissync.info" 8192
-  python3 tools/mkstartup.py --daemon > build/startup-sequence
+  python3 tools/mkstartup.py --daemon --rounds "$DROUNDS" > build/startup-sequence
 elif [ "$SUITE" = snap ]; then
   python3 tools/mkfixture.py "$SHARE" --icon build/oasissync.info --snap
   for f in fakelha fakelhafail fakelhaslow; do cp build/$f "$SHARE/os/sn/bin/$f"; done
@@ -142,7 +146,7 @@ set +e
 if [ "$SUITE" = perf ]; then
   python3 tools/checkperf.py "$SHARE" --kick "$KICK" --results "$tmpd" | tee "$tmpd/checkperf.log"
 elif [ "$SUITE" = daemon ]; then
-  python3 tools/checkdaemon.py "$SHARE" --kick "$KICK" --results "$tmpd" | tee "$tmpd/checkdaemon.log"
+  python3 tools/checkdaemon.py "$SHARE" --kick "$KICK" --rounds "$DROUNDS" --results "$tmpd" | tee "$tmpd/checkdaemon.log"
 elif [ "$SUITE" = snap ]; then
   python3 tools/checksnap.py "$SHARE" --kick "$KICK" --results "$tmpd" | tee "$tmpd/checksnap.log"
 elif [ "$SUITE" = t19 ] || [ "$SUITE" = t19full ]; then

@@ -19,6 +19,7 @@ archives, the three stand-ins for LhA are copied in by testsync.sh); the manifes
 
 --daemon additionally makes SHARE/os/dm (the daemon suite of M3: two small source trees, the prefs files,
 the empty or planted targets per round, a planted 70 KB log); the manifest gets a "dm" entry.
+--rounds N (daemon suite only, default 3) makes the targets and prefs of N START/STOP rounds.
 
 Dates are fixed so a kept date and a copied date are easy to tell apart. Comments and protection
 bits cannot be planted from the PC: the boot disk sets them with FileNote and Protect, and the
@@ -109,6 +110,9 @@ DM_SRC2 = {     # Beta: PRUNE MAXPRUNE 50 on a target that holds an extra file a
 DM_EXCL = ('c.tmp', 'sub/e.tmp', 'skipdir/f.txt', 'leave.tmp')
 
 
+DM_ROUNDS = 3
+
+
 def dm_fixture(root, man):
     """SHARE/os/dm: sources, prefs, targets (see tools/checkdaemon.py for what is expected of them)"""
     dm = os.path.join(root, 'dm')
@@ -130,7 +134,7 @@ def dm_fixture(root, man):
     plants = {'old.txt': (b'only on the target: pruned\n', BASE + 9000), 'keep.tmp': (b'excluded: never pruned\n', BASE + 9001)}
     for k, (data, m) in plants.items():
         man['dm']['plants'][k] = {'size': len(data), 'sha': sha(data), 'mtime': m}
-    for r in ('r1', 'r2', 'r3', 'rfg'):
+    for r in ['r%d' % i for i in range(1, DM_ROUNDS + 1)] + ['rfg']:
         os.makedirs(os.path.join(dm, r, 'alpha'))
         for k, (data, m) in plants.items():
             write(os.path.join(dm, r, 'beta', k), data, m)
@@ -148,7 +152,7 @@ def dm_fixture(root, man):
         with open(os.path.join(pf, name), 'w', newline='\n') as f:
             f.write(body)
 
-    for r in ('r1', 'r2', 'r3', 'rfg'):
+    for r in ['r%d' % i for i in range(1, DM_ROUNDS + 1)] + ['rfg']:
         prefs('a-%s.prefs' % r if r != 'rfg' else 'fg.prefs',
               '; the lifecycle prefs: two jobs, no schedule (jobs run on NOW)\n'
               'JOB "Alpha" SOURCE "%s/src" TARGET "%s/%s/alpha"\nEXCLUDE #?.tmp\nEXCLUDE skipdir\n'
@@ -397,6 +401,9 @@ def main():
             write(os.path.join(r, 'q', 'a.txt.bak'), text('bak\n', 50), BASE - 99)
             write(os.path.join(r, 'x1'), b'rename me\n', BASE)
             write(os.path.join(r, 'x3'), b'note me\n', BASE)
+    global DM_ROUNDS
+    if '--rounds' in argv:
+        DM_ROUNDS = int(argv[argv.index('--rounds') + 1])
     if '--daemon' in argv:
         dm_fixture(root, man)
     if '--snap' in argv:

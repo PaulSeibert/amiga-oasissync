@@ -7,6 +7,8 @@
 #   noalloc   dos_packet/dos_setdate allocate nothing per file (tests/check-noalloc.sh, SPEC section 8)
 #   prune     the MAXPRUNE brake (tests/test_prune.c)
 #   errmap    error number -> action table of SPEC section 4 (tests/test_errmap.c)
+#   prefs     the S:OasisSync.prefs parser, T15 (tests/test_prefs.c) and the shipped example file
+#   proto     IPC validation, command words and schedule arithmetic, T16 T18 (tests/test_proto.c)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
@@ -17,6 +19,10 @@ echo "== prune brake"
 if gcc -Wall -Wextra -Isrc -o build/test_prune tests/test_prune.c src/decide.c && build/test_prune; then :; else rc=1; fi
 echo "== error mapping"
 if gcc -Wall -Wextra -Isrc -o build/test_errmap tests/test_errmap.c src/errtab.c && build/test_errmap; then :; else rc=1; fi
+echo "== prefs parser (T15)"
+if gcc -Wall -Wextra -Isrc -o build/test_prefs tests/test_prefs.c src/prefs.c src/sched.c && build/test_prefs examples/OasisSync.prefs; then :; else rc=1; fi
+echo "== IPC validation and schedule (T16, T18)"
+if gcc -Wall -Wextra -Isrc -o build/test_proto tests/test_proto.c src/proto.c src/sched.c && build/test_proto; then :; else rc=1; fi
 echo "== no allocation per file"
 tests/check-noalloc.sh --selftest && tests/check-noalloc.sh || rc=1
 echo "== shared"

@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p build
 python3 tools/mkicon.py --tooltype 'PREFS=S:OasisSync.prefs' --tooltype 'PRIORITY=-5' art/icon.txt build/oasissync.info 8192
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" -w /src \
+docker run --rm -e OSYNC_CFLAGS -u "$(id -u):$(id -g)" -v "$PWD:/src" -w /src \
   "${AGK_TOOLCHAIN_IMAGE:-amigadev/crosstools:m68k-amigaos}" sh -euc '
   m68k-amigaos-gcc -mcrt=nix13 -m68000 -Os -Wall -Wextra -Wno-unused-parameter -s -Isrc \
     -ffunction-sections -fdata-sections -Wl,--gc-sections \

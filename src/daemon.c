@@ -395,6 +395,11 @@ static void daemon_end(void)
         port_added = FALSE;
         dlogl("STOP the daemon ends\n");
     }
+#ifdef OSYNC_LEAK_TEST
+    /* test builds only (OSYNC_CFLAGS=-DOSYNC_LEAK_TEST=32 ./build.sh): a deliberate leak of that many bytes per STOP, so the
+       leak rule of tools/checkdaemon.py can be seen going red. Never part of a release build. */
+    AllocMem(OSYNC_LEAK_TEST, MEMF_PUBLIC);
+#endif
     sync_sink = 0;
     os_pollhook = 0;
     log_ready = FALSE;

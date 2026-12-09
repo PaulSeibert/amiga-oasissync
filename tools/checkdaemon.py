@@ -213,11 +213,13 @@ def phase_memory():
         d = {k: ms[n][1][k] - ms[n][0][k] for k in ms[n][1]}
         info('resident while the daemon idles (AvailMem after STOP minus while running, round %d): %s' % (n, d))
         c.resident = d
-    # the "running" reading is the same: the daemon holds the same memory in every round from round 2 (a one-off 512 byte
-    # step moves both readings together, so the resident figure above is the stable one)
-    run = [ms[r][0]['total'] - ms[r][1]['total'] for r in range(2, n + 1) if ms[r][0] and ms[r][1]]
-    if run:
-        check(len(set(run)) == 1, 'T19 resident size of the idle daemon (after STOP minus running) is the same in rounds 2-%d' % n, str(run))
+    # the "running" reading (daemon idling) gets the same rule: a one-off 512 byte step can land in it one round later than in the
+    # "after STOP" reading (the buffer is taken during a round), so the resident size is not compared round by round
+    if all(ms[r][0] for r in range(1, n + 1)) and n >= 3:
+        ser = [ms[r][0]['total'] for r in range(1, n + 1)]
+        ok, what = leak_verdict(ser)
+        check(ok, 'T19 AvailMem with the daemon idling over %d rounds: %s' % (n, what), str(ser))
+        info('AvailMem total while the daemon idles, per round: %s' % ser)
 
 
 def phase_bad():

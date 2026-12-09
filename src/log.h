@@ -10,5 +10,8 @@ BOOL log_open(const char *path);            /* append; creates the file; FALSE w
 void log_line(const char *text);            /* "HH:MM:SS text" and a newline unless text has one */
 void log_trim(void);                        /* call between runs: over the cap, the oldest half goes */
 void log_close(void);
+/* one line to a file that is not the open log (start-up errors when there is no console): append, close; FALSE
+ * when the file cannot be opened. Does not touch the log opened by log_open. */
+BOOL log_once(const char *path, const char *text);
 
 #endif

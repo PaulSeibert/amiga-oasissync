@@ -34,13 +34,12 @@ BOOL log_open(const char *path)
     return open_append();
 }
 
-void log_line(const char *text)
+/* "HH:MM:SS text" and a newline into lbuf; returns its length */
+static int stamp_line(const char *text)
 {
     struct DateStamp ds;
     int n;
 
-    if (!lf)
-        return;
     DateStamp(&ds);
     fmt(lbuf, "%02ld:%02ld:%02ld ", (LONG)(ds.ds_Minute / 60), (LONG)(ds.ds_Minute % 60), (LONG)(ds.ds_Tick / TICKS_PER_SECOND));
     scat(lbuf, text, sizeof(lbuf));
@@ -50,8 +49,36 @@ void log_line(const char *text)
             n = (int)sizeof(lbuf) - 2;
         lbuf[n++] = '\n';
     }
+    return n;
+}
+
+void log_line(const char *text)
+{
+    int n;
+
+    if (!lf)
+        return;
+    n = stamp_line(text);
     if (Write(lf, lbuf, n) == n)
         lsize += (ULONG)n;
+}
+
+BOOL log_once(const char *path, const char *text)
+{
+    BPTR f = Open((STRPTR)path, MODE_OLDFILE);
+    int n;
+    BOOL ok;
+
+    if (f)
+        Seek(f, 0, OFFSET_END);
+    else
+        f = Open((STRPTR)path, MODE_NEWFILE);
+    if (!f)
+        return FALSE;
+    n = stamp_line(text);
+    ok = Write(f, lbuf, n) == n;
+    Close(f);
+    return ok;
 }
 
 void log_trim(void)

@@ -34,6 +34,7 @@
 #include "engine.h"
 #include "copy.h"
 #include "log.h"
+#include "snap.h"
 #include "ipc.h"
 #include "version.h"
 #include "daemon.h"
@@ -68,11 +69,29 @@ static int npm, pmextra;
 static BOOL to_log, log_ready, port_added;
 static char dl[PATHMAX + 96];
 
+/* Where a start-up error goes. With a console (CLI start) it is printed. Started from Workbench there is
+ * no console (Output() is 0): the line goes to the log file named by the prefs (LOG), or RAM:OasisSync.log
+ * when no prefs were read, so a failed icon start leaves a reason to read (the M3 lesson). Once the log is
+ * open its callers log themselves. */
 static void say(const char *s)
 {
     BPTR o = Output();
     if (o)
         Write(o, (APTR)s, slen(s));
+    else if (!log_ready && !(P.log[0] && log_once(P.log, s)))
+        log_once("RAM:OasisSync.log", s);
+}
+
+/* a fatal start-up exit without a console: the prefs problems kept for the log go to the file too */
+static void flush_fatal(void)
+{
+    int i;
+    if (Output() || log_ready)
+        return;
+    for (i = 0; i < npm; i++)
+        if (!(P.log[0] && log_once(P.log, pm[i])))
+            log_once("RAM:OasisSync.log", pm[i]);
+    npm = 0;
 }
 
 /* ---- the prefs file ----------------------------------------------------------------------- */
@@ -81,7 +100,8 @@ static void prefs_problem(int line, const char *msg, void *ud)
 {
     char t[112];
     fmt(t, "PREFS line %ld: %s\n", (LONG)line, msg);
-    say(t);
+    if (Output())
+        say(t);
     if (log_ready)
         log_line(t);
     else if (to_log) {
@@ -170,7 +190,7 @@ static void run_job(int i)
     struct SyncOpts o;
     struct DateStamp ds;
     char when[24];
-    int rc;
+    int rc, snaprc;
 
     fill_opts(&o, j, 0);
     log_trim();
@@ -182,8 +202,11 @@ static void run_job(int i)
     abortreq = 0;
     running = 1;
     rc = sync_run(&o, &st);
+    snaprc = 0;
+    if (rc < 10 && !abortreq && !quit && j->snap[0])   /* SPEC 10: after a successful run, with the user's own LhA */
+        snaprc = snap_run(j, P.lha, &st);
     running = 0;
-    last_result = (UWORD)rc;
+    last_result = (UWORD)(snaprc > rc ? snaprc : rc);
     tot.seen += st.seen;
     tot.copied += st.copied + st.replaced;
     tot.skipped += st.skipped;
@@ -403,16 +426,19 @@ int daemon_start(const char *prefs, int prio)
     to_log = TRUE;
     n = load_prefs(prefs, &P);
     if (n < 0) {
+        flush_fatal();
         dos_quiet(FALSE);
         return 20;
     }
     if (P.njobs == 0) {
         say("OasisSync: the prefs file has no valid JOB line, nothing to do\n");
+        flush_fatal();
         dos_quiet(FALSE);
         return 20;
     }
     if ((csig = initport(&cport, OSYNC_PORT)) < 0 || (tsig = initport(&tport, 0)) < 0) {
         say("OasisSync: no free signal bits\n");
+        flush_fatal();
         daemon_end();
         return 20;
     }
@@ -420,6 +446,7 @@ int daemon_start(const char *prefs, int prio)
     treq.tr_node.io_Message.mn_Length = sizeof(treq);
     if (OpenDevice((STRPTR)TIMERNAME, UNIT_VBLANK, (struct IORequest *)&treq, 0)) {
         say("OasisSync: cannot open timer.device\n");
+        flush_fatal();
         daemon_end();
         return 20;
     }
@@ -508,6 +535,11 @@ int daemon_foreground(const char *prefs, const char *job, int dry)
         say(dl);
         fill_opts(&o, j, dry);
         r = sync_run(&o, &fst);
+        if (!dry && r < 10 && j->snap[0]) {
+            int sr = snap_run(j, P.lha, &fst);
+            if (sr > r)
+                r = sr;
+        }
         if (r > rc)
             rc = r;
     }

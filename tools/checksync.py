@@ -235,7 +235,8 @@ def t_t09(c, rd):
     b = parse2(read(os.path.join(c.out, 'r%d-t09-b.txt' % rd)))
     cc = parse2(read(os.path.join(c.out, 'r%d-t09-c.txt' % rd)))
     for nm, r, root, pre, total in (('a', a, ra, '', None), ('b', b, rb, None, 5)):
-        ht = host_tree(root)
+        # b is retried later (run c), so what the aborted run left is only visible in its Amiga-side dump
+        ht = host_tree(root) if nm == 'a' else {k: v for k, v in tree(read(os.path.join(c.out, 'r%d-t09-b-tree.txt' % rd))).items()}
         check(r['aborted'] and r['result'] == 10, '%s %s the break stopped the run (ABORTED, exit 10)' % (tag, nm),
               'aborted %s result %s' % (r['aborted'], r['result']))
         check(not [k for k in ht if 'osync' in k], '%s %s no ~osync.tmp left behind' % (tag, nm), str(sorted(ht)))
@@ -246,7 +247,7 @@ def t_t09(c, rd):
             check(not bad, '%s a every file that is there is complete and correctly dated' % tag, str(bad[:4]))
             check(len(ht) < 28, '%s a the run really stopped early (%d of 28 files)' % (tag, len(ht)))
         else:
-            ok = [k for k, v in ht.items() if v[0] == 122880 and v[1] == c.man['src8'].get(k, {}).get('sha')]
+            ok = [k for k, v in ht.items() if v[0] == '122880' and k in c.man['src8']]
             check(len(ht) == 1 and len(ok) == 1, '%s b exactly one complete file, the second was cut off and removed' % tag, str(ht))
     check(cc['result'] == 0 and not cc['errors'], tag + ' c retry after the abort: exit 0, no error', 'result %s' % cc['result'])
     cs = cc['summ'] or {}

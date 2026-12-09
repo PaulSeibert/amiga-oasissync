@@ -12,6 +12,7 @@
 #   --suite full   T01-T06 T10 and the M2 tests T07 T08 T09 T11-T14 T19a, three rounds (rounds 2 and 3 = the
 #                  AvailMem leak check)  [default]
 #   --suite m2     only the M2 tests (T07 T08 T09 T11 T12 T13 T14 T19a), three rounds
+#   --only t01,t09 run just these tests (results in KICK-only); --rounds 1,2 choose the rounds
 #   --no-run       build disk, fixture and presets, but do not start the emulator
 #
 # Results (text only, not tracked: tests/results/ is ignored) go to tests/results/KICK[-m0]/. Exit status 1 when a check fails.
@@ -24,10 +25,14 @@ cd "$(dirname "$0")"
 KICK=${1:-ks13}
 SUITE=full
 RUN=1
+ONLY=
+ROUNDSOPT=
 shift || true
 while [ $# -gt 0 ]; do
   case "$1" in
     --suite) SUITE=$2; shift ;;
+    --only) ONLY=$2; shift ;;
+    --rounds) ROUNDSOPT=$2; shift ;;
     --no-run) RUN=0 ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
@@ -47,6 +52,8 @@ case "$SUITE" in
   t19full) TESTS=t01,t02,t03,t05,t06,t10; ROUNDS=1,2,3; TAG=$KICK-t19full ;;
   *) echo "unknown suite $SUITE" >&2; exit 2 ;;
 esac
+[ -z "$ONLY" ] || { TESTS=$ONLY; TAG=$TAG-only; }
+[ -z "$ROUNDSOPT" ] || ROUNDS=$ROUNDSOPT
 [ "$KICK" = ks13 ] || [ "$KICK" = ks31 ] || { echo "kick must be ks13 or ks31" >&2; exit 2; }
 [ -f "$OASIS_BIN" ] || { echo "need the Oasis binary at $OASIS_BIN (OASIS_BIN)" >&2; exit 2; }
 

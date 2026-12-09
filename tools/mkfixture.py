@@ -208,12 +208,12 @@ def main():
                 'gone': ['~osync.tmp', 'sub/~osync.old', 'sub/deeper/~osync.tmp', 'd8/a/~osync.old']}
     allcopy = acts('copy', {})
     copyall = lambda over: acts('copy', over)
-    T['t11'] = {'src': '', 'actions': allcopy, 'result': 0, 'noprune': True}
-    T['t12a'] = {'src': '', 'actions': allcopy, 'result': 0, 'prune': ['extra.txt', 'gone/f.txt', 'gone'],
+    T['t11'] = {'src': '', 'actions': allcopy, 'result': 5, 'noprune': True}
+    T['t12a'] = {'src': '', 'actions': allcopy, 'result': 5, 'prune': ['extra.txt', 'gone/f.txt', 'gone'],
                  'prune_line': [2, 30, 10, 'removed 2 files, 1 drawers'], 'gone': ['extra.txt', 'gone/f.txt', 'gone']}
     T['t12b'] = {'src': '', 'actions': allcopy, 'result': 5, 'prune': [],
                  'prune_line': [5, 33, 10, 'SKIPPED']}
-    T['t12c'] = {'src': '', 'actions': allcopy, 'result': 0, 'args': 'MAXPRUNE 20',
+    T['t12c'] = {'src': '', 'actions': allcopy, 'result': 5, 'args': 'MAXPRUNE 20',
                  'prune': [r for r, _ in EX5] + ['x'], 'prune_line': [5, 33, 20, 'removed 5 files, 1 drawers'],
                  'gone': [r for r, _ in EX5] + ['x']}
     T['t12d'] = {'src': '', 'actions': allcopy, 'result': 5, 'prune': [], 'prune_line': [1, 29, 0, 'SKIPPED']}

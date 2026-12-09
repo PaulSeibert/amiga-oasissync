@@ -14,6 +14,9 @@ and the empty targets SHARE/os/perf/a..d.
 
 --t19 additionally makes SHARE/os/t19 (tiny trees for the AvailMem bisection of T19).
 
+--daemon additionally makes SHARE/os/dm (the daemon suite of M3: two small source trees, the prefs files,
+the empty or planted targets per round, a planted 70 KB log); the manifest gets a "dm" entry.
+
 Dates are fixed so a kept date and a copied date are easy to tell apart. Comments and protection
 bits cannot be planted from the PC: the boot disk sets them with FileNote and Protect, and the
 Amiga-side TREE dumps are the reference for those.
@@ -91,6 +94,73 @@ def source_files(icon):
 # Names the engine must skip because the target (an Amiga file system) cannot hold them.
 LONG = ['names/' + n for k, n in long_names().items() if k > 30]
 RESERVED = ['reserved/~osync.tmp']
+
+
+DM_SRC = {      # Alpha: EXCLUDE #?.tmp and the drawer skipdir leave 4 files
+    'a.txt': ('text', 'alpha one\n', 1500), 'b.bin': ('det', 'dmb', 20000), 'c.tmp': ('text', 'excluded by pattern\n', 300),
+    'sub/d.txt': ('text', 'level one\n', 800), 'sub/e.tmp': ('text', 'excluded in a drawer\n', 100),
+    'skipdir/f.txt': ('text', 'in an excluded drawer\n', 200), 'deep/x/y/g.txt': ('text', 'deep\n', 400)}
+DM_SRC2 = {     # Beta: PRUNE MAXPRUNE 50 on a target that holds an extra file and an excluded one
+    'b1.txt': ('text', 'beta one\n', 1000), 'b2.bin': ('det', 'dmb2', 5000), 'sub/b3.txt': ('text', 'beta three\n', 600),
+    'leave.tmp': ('text', 'excluded\n', 50)}
+DM_EXCL = ('c.tmp', 'sub/e.tmp', 'skipdir/f.txt', 'leave.tmp')
+
+
+def dm_fixture(root, man):
+    """SHARE/os/dm: sources, prefs, targets (see tools/checkdaemon.py for what is expected of them)"""
+    dm = os.path.join(root, 'dm')
+    man['dm'] = {'src': {}, 'src2': {}, 'plants': {}}
+    n = 0
+    for name, tree in (('src', DM_SRC), ('src2', DM_SRC2)):
+        for rel, (kind, a, size) in tree.items():
+            data = text(a, size) if kind == 'text' else det(size, a)
+            n += 1
+            write(os.path.join(dm, name, rel), data, BASE + 5000 + n * 37)
+            man['dm'][name][rel] = {'size': len(data), 'sha': sha(data), 'mtime': BASE + 5000 + n * 37}
+    # six 4 MB files: the host folder copies about 4 MB a second, so STOP lands inside the run (the five 120 KB
+    # files of src8 were done in under a second)
+    man['dm']['srcbig'] = {}
+    for i in range(1, 7):
+        data = random.Random('big%d' % i).randbytes(4 * 1024 * 1024)
+        write(os.path.join(dm, 'srcbig', 'g%d.bin' % i), data, BASE + 7000 + i * 41)
+        man['dm']['srcbig']['g%d.bin' % i] = {'size': len(data), 'sha': sha(data), 'mtime': BASE + 7000 + i * 41}
+    plants = {'old.txt': (b'only on the target: pruned\n', BASE + 9000), 'keep.tmp': (b'excluded: never pruned\n', BASE + 9001)}
+    for k, (data, m) in plants.items():
+        man['dm']['plants'][k] = {'size': len(data), 'sha': sha(data), 'mtime': m}
+    for r in ('r1', 'r2', 'r3', 'rfg'):
+        os.makedirs(os.path.join(dm, r, 'alpha'))
+        for k, (data, m) in plants.items():
+            write(os.path.join(dm, r, 'beta', k), data, m)
+    for r in ('ridle', 'rsched', 'rbig', 'rtrim', 'rwb', 'rbad', 'rrl'):
+        os.makedirs(os.path.join(dm, r))
+    # a log that is already over the 64 KB cap: the daemon must trim it (oldest half dropped)
+    lines = ''.join('00:00:00 filler line %05d %s\n' % (i, 'x' * 40) for i in range(1100))
+    write(os.path.join(dm, 'trim', 'trim.log'), lines.encode('latin-1'), BASE)
+    man['dm']['trimlog'] = {'size': len(lines), 'lines': 1100}
+    pf = os.path.join(dm, 'prefs')
+    os.makedirs(pf)
+    D = 'Work:os/dm'
+
+    def prefs(name, body):
+        with open(os.path.join(pf, name), 'w', newline='\n') as f:
+            f.write(body)
+
+    for r in ('r1', 'r2', 'r3', 'rfg'):
+        prefs('a-%s.prefs' % r if r != 'rfg' else 'fg.prefs',
+              '; the lifecycle prefs: two jobs, no schedule (jobs run on NOW)\n'
+              'JOB "Alpha" SOURCE "%s/src" TARGET "%s/%s/alpha"\nEXCLUDE #?.tmp\nEXCLUDE skipdir\n'
+              'JOB "Beta" SOURCE "%s/src2" TARGET "%s/%s/beta" PRUNE MAXPRUNE 50\nEXCLUDE #?.tmp\n'
+              'LOG "Work:os/out/dm-%s.log"\nBUFFER 32\nTOLERANCE 2\n' % (D, D, r, D, D, r, r))
+    prefs('bad.prefs', '; line 1: a file with five mistakes and one good job\nFROBNICATE 7\n'
+          'JOB "Good" SOURCE "%s/src2" TARGET "%s/rbad/good" EVERY soon\nJOB "NoTarget" SOURCE "%s/src"\n'
+          'BUFFER 99\nLOG "Work:os/out/dm-bad.log"\nEXCLUDE #?.tmp\n' % (D, D, D))
+    prefs('none.prefs', '; nothing to do here\nBUFFER 32\n')
+    prefs('idle.prefs', 'JOB "Idle" SOURCE "%s/src2" TARGET "%s/ridle/i"\nLOG "Work:os/out/dm-idle.log"\n' % (D, D))
+    prefs('sched.prefs', 'JOB "Tick" SOURCE "%s/src2" TARGET "%s/rsched/t" EVERY 1\nEXCLUDE #?.tmp\nLOG "Work:os/out/dm-sched.log"\n' % (D, D))
+    prefs('big.prefs', 'JOB "Big" SOURCE "%s/srcbig" TARGET "%s/rbig/big"\nLOG "Work:os/out/dm-big.log"\n' % (D, D))
+    prefs('trim.prefs', 'JOB "Trim" SOURCE "%s/src2" TARGET "%s/rtrim/t"\nLOG "%s/trim/trim.log"\n' % (D, D, D))
+    prefs('wb.prefs', 'JOB "WB" SOURCE "%s/src2" TARGET "%s/rwb/w"\nLOG "Work:os/out/dm-wb.log"\n' % (D, D))
+    os.makedirs(os.path.join(dm, 'wb'))
 
 
 def main():
@@ -267,6 +337,8 @@ def main():
             write(os.path.join(r, 'q', 'a.txt.bak'), text('bak\n', 50), BASE - 99)
             write(os.path.join(r, 'x1'), b'rename me\n', BASE)
             write(os.path.join(r, 'x3'), b'note me\n', BASE)
+    if '--daemon' in argv:
+        dm_fixture(root, man)
     json.dump(man, open(os.path.join(root, 'manifest.json'), 'w'), indent=1, sort_keys=True)
     print('fixture: %d source files in %s' % (len(files), src))
 

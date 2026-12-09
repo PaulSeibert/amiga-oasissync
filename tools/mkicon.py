@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Write a Workbench 1.x icon (.info) from ASCII art: a tool, drawer or project icon.
 
-Usage: mkicon.py [--drawer | --project DEFAULTTOOL] ART.txt OUT.info [STACK]
+Usage: mkicon.py [--drawer | --project DEFAULTTOOL] [--tooltype TEXT ...] ART.txt OUT.info [STACK]
   (default)   tool icon (WBTOOL), STACK = stack size for the program (default 4096)
   --drawer    drawer icon (WBDRAWER), with DrawerData for the drawer's window
   --project   project icon (WBPROJECT) opened with DEFAULTTOOL, e.g. SYS:Utilities/More
+  --tooltype  one tool type line such as PREFS=Work:x.prefs (repeat the option for more)
 ART.txt: equal-length rows; lines starting with '#' and blank lines are ignored.
 Pixel key, 1.3 Workbench palette: . blue (0)  W white (1)  K black (2)  O orange (3).
 
 File layout: DiskObject (78 bytes) [+ DrawerData (56)] + Image header (20) + planes
-[+ DefaultTool string as ULONG length incl. NUL, then the bytes].
+[+ DefaultTool string as ULONG length incl. NUL, then the bytes]
+[+ ToolTypes: ULONG (count + 1) * 4, then every string as ULONG length incl. NUL and the bytes].
 """
 import argparse
 import struct
@@ -54,7 +56,7 @@ def drawerdata(left=40, top=30, width=320, height=110):
     return nw + struct.pack(">ii", 0, 0)                     # dd_CurrentX/Y: scroll position
 
 
-def icon(art, kind=WBTOOL, stack=4096, deftool=None):
+def icon(art, kind=WBTOOL, stack=4096, deftool=None, tooltypes=()):
     w, h = len(art[0]), len(art)
     gadget = struct.pack(">IhhhhHHHIIIiIHI",
                          0, 0, 0, w, h,                      # NextGadget, Left, Top, Width, Height
@@ -64,7 +66,7 @@ def icon(art, kind=WBTOOL, stack=4096, deftool=None):
     assert len(gadget) == 44
     disk = struct.pack(">HH", 0xE310, 1) + gadget + struct.pack(
         ">BBIIIIIII", kind, 0,
-        1 if deftool else 0, 0,                              # DefaultTool (non-NULL = string follows), ToolTypes
+        1 if deftool else 0, 1 if tooltypes else 0,          # DefaultTool, ToolTypes (non-NULL = the array follows)
         NO_ICON_POSITION, NO_ICON_POSITION,                  # CurrentX, CurrentY: let Workbench place it
         1 if kind == WBDRAWER else 0, 0,                     # DrawerData (non-NULL = follows), ToolWindow
         0 if kind == WBDRAWER else stack)                    # StackSize (projects: for their tool)
@@ -77,6 +79,11 @@ def icon(art, kind=WBTOOL, stack=4096, deftool=None):
     if deftool:
         s = deftool.encode("latin-1") + b"\0"
         out += struct.pack(">I", len(s)) + s
+    if tooltypes:
+        out += struct.pack(">I", (len(tooltypes) + 1) * 4)
+        for t in tooltypes:
+            s = t.encode("latin-1") + b"\0"
+            out += struct.pack(">I", len(s)) + s
     return out
 
 
@@ -85,13 +92,14 @@ def main():
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--drawer", action="store_true", help="drawer icon")
     g.add_argument("--project", metavar="DEFAULTTOOL", help="project icon opened with DEFAULTTOOL")
+    ap.add_argument("--tooltype", action="append", default=[], metavar="TEXT", help="a tool type line (repeatable)")
     ap.add_argument("art")
     ap.add_argument("out")
     ap.add_argument("stack", nargs="?", type=int, default=4096)
     a = ap.parse_args()
     kind = WBDRAWER if a.drawer else WBPROJECT if a.project else WBTOOL
     with open(a.out, "wb") as f:
-        f.write(icon(load_art(a.art), kind, a.stack, a.project))
+        f.write(icon(load_art(a.art), kind, a.stack, a.project, a.tooltype))
 
 
 if __name__ == "__main__":

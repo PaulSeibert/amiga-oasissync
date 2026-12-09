@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Write the startup-sequence of the OasisSync test disk (AmigaDOS 1.3 syntax).
 
-    mkstartup.py [--tests t01,t02,...] [--rounds 1,2] [--perf]
+    mkstartup.py [--tests t01,t02,...] [--rounds 1,2] [--perf] [--t19] [--daemon]
+
+--daemon writes the M3 daemon suite (T15-T18, T20, ABOUT/PALMS): the daemon is started with
+"run >NIL: <NIL: oasissync START PREFS ..." and controlled with the same program; `wait` (Commodore's
+C:Wait) paces it. Every step's output goes to Work:os/out/dm-<name>.txt for tools/checkdaemon.py.
 
 Every test runs "oasissync RUN" with its output in Work:os/out/rN-tNN.txt, then dumps the target
 tree (rN-tNN-tree.txt) and the SOURCE tree again (rN-tNN-src.txt: T04, the source must never
@@ -117,6 +121,162 @@ def t19():
     sys.stdout.write('\n'.join(L) + '\n')
 
 
+def daemon():
+    """the daemon suite. Round r = 1..3 repeats the start / NOW / PAUSE / STOP lifecycle on fresh targets so
+    that AvailMem after round 2 and round 3 can be compared (a leak per start would show). The other phases
+    run once: bad prefs, RELOAD, idle cost (T18), the 60 s schedule, STOP in the middle of a copy and its
+    retry, the log cap, the Workbench start (T20), the foreground NOW and DRY, ABOUT and PALMS."""
+    D = W + '/dm'
+    P = D + '/prefs'
+    L = ['failat 21', 'echo >%s/start.txt "boot ok"' % OUT]
+
+    def o(name):
+        return '%s/dm-%s.txt' % (OUT, name)
+
+    def sync(name, args):
+        L.append('oasissync >%s %s' % (o(name), args))
+
+    def bg(args):
+        L.append('run >NIL: <NIL: oasissync START PREFS %s/%s' % (P, args))
+
+    def mem(name):
+        L.append('oasis >%s CMD MEM' % o('mem-' + name))
+
+    def tree(path, name):
+        L.append('oasis >%s CMD TREE %s' % (o('tree-' + name), path))
+
+    def wait(n):
+        L.append('wait %d' % n)
+
+    for t, d in (('src', D + '/src'), ('src2', D + '/src2'), ('src8', W + '/src8')):
+        tree(d, 'before-' + t)
+    mem('base')
+    for r in (1, 2, 3):
+        R = 'r%d' % r
+        bg('a-%s.prefs' % R)
+        wait(3)
+        mem(R + '-running')
+        sync(R + '-status1', 'STATUS')
+        sync(R + '-start2', 'START PREFS %s/a-%s.prefs' % (P, R))             # T17: refused
+        if r == 1:                                                           # T16: every opcode, unknown ones too
+            for name, a in (('stat', '1 3'), ('abort', '1 2'), ('badop', '1 99'), ('zero', '1 0'), ('badproto', '7 3'),
+                            ('noproto', '0 3'), ('nojob', '1 1 NoSuchJob'), ('rep', '1 3 x 40')):
+                L.append('ipcsend >%s %s' % (o('ipc-' + name), a))
+        sync(R + '-now', 'NOW')
+        wait(8)
+        sync(R + '-status2', 'STATUS')
+        sync(R + '-now2', 'NOW Alpha')                                       # idempotence: all four files skipped
+        wait(4)
+        sync(R + '-status3', 'STATUS')
+        sync(R + '-pause', 'PAUSE')
+        sync(R + '-status4', 'STATUS')
+        sync(R + '-nowp', 'NOW')                                             # refused while paused
+        sync(R + '-resume', 'RESUME')
+        sync(R + '-abort', 'ABORT')                                          # nothing is running: accepted
+        sync(R + '-stop', 'STOP')
+        wait(2)
+        sync(R + '-status5', 'STATUS')                                       # no daemon any more
+        tree(D + '/' + R, R + '-targets')
+        mem(R + '-after')
+    # T15: bad prefs lines are reported with their line number, the good job still works
+    sync('bad-dry', 'DRY PREFS %s/bad.prefs' % P)
+    sync('bad-none', 'START PREFS %s/none.prefs' % P)                        # no valid JOB: exit 20
+    sync('bad-missing', 'START PREFS %s/missing.prefs' % P)                  # no file: exit 20
+    bg('bad.prefs')
+    wait(3)
+    sync('bad-now', 'NOW')
+    wait(4)
+    sync('bad-stop', 'STOP')
+    wait(2)
+    tree(D + '/rbad', 'bad-targets')
+    # RELOAD: the prefs file is rewritten between the commands (one line each; the log is the default RAM: one)
+    L.append('echo >%s/live.prefs "JOB One SOURCE %s/src2 TARGET %s/rrl/one"' % (D, D, D))
+    L.append('run >NIL: <NIL: oasissync START PREFS %s/live.prefs' % D)
+    wait(3)
+    sync('rl-now1', 'NOW One')
+    wait(4)
+    sync('rl-now2', 'NOW Two')                                               # no such job yet
+    L.append('echo >%s/live.prefs "JOB Two SOURCE %s/src2 TARGET %s/rrl/two"' % (D, D, D))
+    sync('rl-reload', 'RELOAD')
+    sync('rl-now3', 'NOW Two')
+    wait(4)
+    sync('rl-status', 'STATUS')
+    sync('rl-now4', 'NOW One')                                               # One is gone after the reload
+    L.append('echo >%s/live.prefs "; no job at all"' % D)
+    sync('rl-reload2', 'RELOAD')                                             # refused: the old setup stays
+    sync('rl-now5', 'NOW Two')
+    wait(4)
+    sync('rl-stop', 'STOP')
+    wait(2)
+    tree(D + '/rrl', 'rl-targets')
+    # T18: idle cost. The same counting loop (priority -10, below the daemon) without and with the daemon asleep
+    L.append('spin >%s 30' % o('spin-base'))
+    bg('idle.prefs')
+    wait(2)
+    L.append('tstate >%s' % o('tstate'))
+    L.append('spin >%s 125' % o('spin-idle'))
+    sync('idle-status', 'STATUS')                                            # exactly 2 wakeups in about 128 s
+    sync('idle-stop', 'STOP')
+    wait(2)
+    # the schedule: EVERY 1 fires by itself at the first wakeup (about 60 s) and again at the second
+    bg('sched.prefs')
+    wait(150)
+    sync('sched-status', 'STATUS')
+    sync('sched-stop', 'STOP')
+    wait(2)
+    tree(D + '/rsched', 'sched-targets')
+    # STOP in the middle of a copy (six 4 MB files), then the same job again to finish it
+    bg('big.prefs')
+    wait(2)
+    sync('big-now', 'NOW')
+    wait(1)
+    sync('big-stop', 'STOP')
+    wait(3)
+    tree(D + '/rbig', 'big-cut')
+    bg('big.prefs')
+    wait(2)
+    sync('big2-now', 'NOW')
+    wait(25)
+    sync('big2-status', 'STATUS')
+    sync('big2-stop', 'STOP')
+    wait(2)
+    tree(D + '/rbig', 'big-done')
+    # the log cap: a 70 KB log is trimmed at the first run
+    bg('trim.prefs')
+    wait(2)
+    sync('trim-now', 'NOW')
+    wait(5)
+    sync('trim-stop', 'STOP')
+    wait(2)
+    # T20: started the way Workbench does it (WBStartup message, icon tool types PREFS= and PRIORITY=)
+    L.append('run <NIL: >NIL: wbstart %s/wb oasissync %s' % (D, o('wbstart')))
+    wait(4)
+    sync('wb-status', 'STATUS')
+    sync('wb-now', 'NOW')
+    wait(5)
+    sync('wb-status2', 'STATUS')
+    sync('wb-stop', 'STOP')
+    wait(3)
+    sync('wb-after', 'STATUS')
+    L.append("tstate >%s" % o("tstate-wb-after"))
+    tree(D + '/rwb', 'wb-targets')
+    # no daemon: DRY, and NOW runs in the foreground
+    sync('fg-dry', 'DRY PREFS %s/fg.prefs' % P)
+    tree(D + '/rfg', 'fg-before')
+    sync('fg-now', 'NOW Beta PREFS %s/fg.prefs' % P)
+    tree(D + '/rfg', 'fg-after')
+    # ABOUT, PALMS, usage
+    sync('about', 'ABOUT')
+    sync('palms', 'PALMS')
+    sync('usage', '')
+    sync('badcmd', 'FROBNICATE')
+    for t, d in (('src', D + '/src'), ('src2', D + '/src2'), ('src8', W + '/src8')):
+        tree(d, 'after-' + t)
+    mem('end')
+    L.append('echo >%s/done.txt "done"' % OUT)
+    sys.stdout.write('\n'.join(L) + '\n')
+
+
 def tree(dst, name):
     return 'oasis >%s/%s.txt CMD TREE %s' % (OUT, name, dst)
 
@@ -194,6 +354,8 @@ def main():
         return perf()
     if '--t19' in a:
         return t19()
+    if '--daemon' in a:
+        return daemon()
     tests = a[a.index('--tests') + 1].split(',') if '--tests' in a else list(TESTS)
     rounds = [int(x) for x in a[a.index('--rounds') + 1].split(',')] if '--rounds' in a else [1, 2]
     L = ['failat 21',

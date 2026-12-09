@@ -356,6 +356,16 @@ SPEC section 8 asked for an executable under 40 KB; it is 42.3 KB now (+6.5 KB: 
 about 1.7 KB of static buffers plus 5 KB more BSS in total). Not shrunk; SPEC 8 now says "executable < 44 KB" and records the idle numbers
 (61,496 bytes on 1.3 and 64,104 on 3.1, both under the 64 KB target; the run peak is over it). Not measured on a 512 KB machine.
 
+### The 512 bytes on KS3.1 (daemon suite)
+
+The daemon suite's T19 check (AvailMem after STOP equal in rounds 2 and 3) failed on KS3.1 in 2 of 3 runs with the M4 build and passed in the third:
+round 3 was exactly 512 bytes lower, both while running and after STOP (so not the daemon's own memory: the difference is the same in both
+readings and does not repeat in a later round). The M3 `main` binary under the same suite on KS3.1 (run 1) passed, but there the 512 bytes were
+already gone before round 1 (794,496 after STOP in all three rounds against 795,008 in the passing M4 run): the same one-off 512 byte
+file-system buffer of the OS as in M2 (T19 above), landing in a different round from run to run. The snapshot suite (three rounds, daemon
+start, snapshot through `Execute`, STOP) and the full suite (three rounds) are equal on KS3.1 in every run. Not closed with certainty: three
+rounds cannot tell a one-off buffer from a 512 byte leak per two cycles. A longer loop (ten rounds) on KS3.1 would; nobody has run it.
+
 ### What is not proven
 
 - **LhA itself.** The snapshot is tested with a stand-in (`tools/fakelha.c`) that mimics the command line and creates a file; real LhA's

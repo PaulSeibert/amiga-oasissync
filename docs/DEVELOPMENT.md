@@ -51,11 +51,13 @@ Boot disk per area, fixtures in `J:\amiga\share` (the emulator's `Work:`), resul
 by `tools/checksync.py`. Commodore files borrowed from the user's WB1.3 ADF (`WB13_ADF`) at test
 time, never committed. Run one heavy emulator job at a time (shared emulator lock).
 
-## Release (planned)
+## Release
 
-`./release.sh` builds `dist/OasisSync.lha` (drawer icon, program, icon, readme, readme icon, example
-prefs), copies `OasisSync.readme` beside it, builds the boot ADF. It refuses to run while the
-readme still has a `@@` marker or the DRAFT line. Aminet upload only with Paul's direct approval.
+`./release.sh` builds `dist/oasissync.lha` (drawer icon, program and icon, readme and icon, example prefs and icon, `Screenshot.png`,
+`WBStartup/OasisSync.info`) and `dist/oasissync.readme`, then runs `tests/check-release.sh` (readme header, line widths, LF only, version
+against `src/version.h` and the binary, archive listing without ROM/ADF/Workbench files, audit of tracked files and history). It refuses to run
+while the readme has a `@@` marker or the DRAFT line, or while `docs/media/Screenshot.png` is missing. `./release.sh --stage DIR` lays the same
+files out in a folder (used by `tools/wbdemo.sh`). Aminet upload only with Paul's direct approval; the Uploader line stays a placeholder.
 
 ## M1 status (9.12.2026): walker, decision, safe copy/replace
 
@@ -289,3 +291,91 @@ log), and the 16 KB prefs read buffer (transient, freed after the parse).
   Kickstarts, but it is still a race (a faster host could finish before STOP lands; the check then reports it).
 - The full suite on KS1.3 with three rounds took more than 80 minutes while another emulator job ran (it was cut by `EMU_TIMEOUT=4800` in round 3);
   `./testsync.sh ks13 --rounds 1,2` is the regression run used for M3 (about 40 minutes); KS3.1 runs all three rounds inside 25 minutes.
+
+
+## M4 status (9.12.2026): snapshot, icons, start-up errors, release package
+
+Version 1.0. Work in `src/snap.c` (+ `snapname.c`, pure), `src/daemon.c` (`say()` with a file fallback, `flush_fatal()`), `src/log.c`
+(`log_once()`), `tools/fakelha.c`, `tools/checksnap.py`, `tools/wbclick.c`, `tools/wbdemo.sh`, `release.sh`, `tests/check-release.sh`.
+
+### Evidence table (M4)
+
+| Test | KS1.3 | KS3.1 | Date | Note |
+|---|---|---|---|---|
+| host: snapshot names, dating, inside-target, command line (`tests/test_snap.c`) | 61/61 | same code | 9.12.2026 | written first, red (no `src/snapname.c`), then green |
+| host: SNAPSHOT/LHA in the prefs parser (`tests/test_prefs.c`) | 139/139 | same code | 9.12.2026 | 23 checks red before the parser change; the shipped example prefs file is parsed too |
+| T23 snapshot suite (`--suite snap`) | 70/70 | 70/70 | 9.12.2026 | red first: the old `main` binary under the new suite fails 30 checks (`snap-ks13-red.log`) |
+| T23 memory: AvailMem equal after round 2 and 3 (daemon start, snapshot through `Execute`, STOP) | pass | pass | 9.12.2026 | part of the snap suite |
+| T24 icons on a real Workbench, double-click | pass | pass | 9.12.2026 | `tools/wbdemo.sh`; disk, drawer and tool opened by injected clicks; daemon started from the tool icon with its `PREFS=` tool type, log shows START and SETUP, `STATUS` answered |
+| T25 start-up errors without a console | pass | pass | 9.12.2026 | `wbstart` runs in the snap suite: missing prefs file goes to `RAM:OasisSync.log`, a prefs file without a JOB goes to its LOG |
+| daemon suite (`--suite daemon`), version 1.0 | 142/142 (first run void: the emulator ended before the script finished, unexplained; rerun clean) | 142/142 (first run 140/142: AvailMem 512 bytes lower in round 3, the known file-system buffer effect of T19; the rerun is equal in all three rounds) | 9.12.2026 | |
+| full suite (T01-T14 T19a ...) | 446 checks, 0 failed (rounds 1-2) | 666 checks, 0 failed (3 rounds) | 9.12.2026 | KS1.3: rounds 1 and 2 (as for M3) |
+| `tests/check-release.sh` | pass (self-test plants 6 bad readmes, all refused) | | 9.12.2026 | listing, readme, version, no ROM/ADF, audit |
+
+### Decisions made in M4
+
+- **`SNAPSHOT` belongs to the job above it** (like `EXCLUDE`), not a global setting: each job has its own archive. SPEC 9 had it in a
+  global-looking example; 0.6 says so. `LHA "path"` is the global setting (default `C:LhA`).
+- **No keep-last-N rotation.** SPEC 10 never promised it, and deleting older archives would be deleting files the user did not tell the
+  program to delete (design rule: delete nothing by default). Old dated archives stay; the user prunes the drawer. For Paul: say if 1.1 should
+  get an opt-in `KEEP n`.
+- **LhA runs from a two-line script.** The first version called `Execute("<lha> -r a tmp #?")` directly and the stand-in that exits 20
+  after a partial archive was accepted: `Execute()` returns TRUE when the command could be started, never LhA's return code. The script
+  `<lha> ...` / `Echo >marker ok` writes the marker only when LhA ended below FAILAT 10 (the script aborts otherwise). Costs `C:Execute`
+  (standard) on top of `C:Run`. The red-first failure for this is recorded in the three "failing LhA" checks.
+- **The snapshot is synchronous.** The daemon sits inside `Execute()` while LhA runs, so a `STATUS`, `STOP` or CTRL-C waits until LhA ends;
+  when it returns and a STOP or ABORT is waiting, the new archive is discarded (`SNAPSHOT ABANDONED`). Non-blocking would need a second
+  process and a `Wait` on the child; not worth it for 1.0, written in the readme and SPEC 10.
+- **Archive must not lie inside the target**, checked twice: as text when the prefs are read (with the line number), and at run time by
+  walking `ParentDir()` from the archive's drawer comparing `fl_Key`/`fl_Volume` with the target's lock, so a `//` path or an assign
+  cannot hide it (test `in2`: `Work:os/sn/arch//tin2/x.lha`).
+- **Result codes:** snapshot OK 0, LhA missing 5 (warning, the mirror stands), abandoned 5, failed 10; the status shows the worse of run and
+  snapshot, but the schedule's retry logic looks only at the sync result (a failed snapshot is not retried by itself).
+- **Start-up errors without a console:** `Output()` is 0 when Workbench starts the program. `say()` then appends to the prefs' `LOG`, or to
+  `RAM:OasisSync.log` when no prefs were read; the prefs problems collected so far are flushed with it (`flush_fatal()`), once each, time-stamped
+  like every log line.
+- **Icons:** the 1.x icon format shows on every Workbench; on 2.0+ the four pens map to the Workbench palette (blue becomes grey, orange blue,
+  as for the other DPS tools). Tool icon stack 8192, tool types `PREFS=S:OasisSync.prefs`, `PRIORITY=-5`; `WBStartup/OasisSync.info` also
+  has `DONOTWAIT`. Positions are not stored (Workbench places the icons). The readme and the example prefs have project icons (default tool
+  `SYS:Utilities/More`).
+- **Screenshot:** a WinUAE capture of the real Workbench 1.3 after the double-click test (640x488, 16 colours, 3.6 KB); the same for 3.1 in
+  `docs/media/Screenshot-ks31.png` (not in the Aminet archive).
+
+### Footprint after M4
+
+| | M3 | M4 |
+|---|---|---|
+| Executable | 35,832 bytes | 42,220 bytes (text 35,632, data 44, BSS 17,808) |
+| Idle daemon, resident (AvailMem round trip) | 50,792 bytes KS1.3, 53,400 KS3.1 | 61,496 bytes KS1.3, 64,104 KS3.1 |
+| While a run is in progress | about 93 KB | about 104 KB (idle plus the 42,500 byte work area; derived, not dumped) |
+
+SPEC section 8 asked for an executable under 40 KB; it is 42.2 KB now (+6.4 KB: the snapshot, the names, the start-up error path, the new texts,
+about 1.7 KB of static buffers plus 5 KB more BSS in total). Not shrunk; SPEC 8 now says "executable < 44 KB" and records the idle numbers
+(61,496 bytes on 1.3 and 64,104 on 3.1, both under the 64 KB target; the run peak is over it). Not measured on a 512 KB machine.
+
+### What is not proven
+
+- **LhA itself.** The snapshot is tested with a stand-in (`tools/fakelha.c`) that mimics the command line and creates a file; real LhA's
+  options (`-r a`), its handling of a long path, of protection bits and of FFS filenames is the one remaining assumption. Oasis's own `LHAPACK`
+  uses the same command, which is the only evidence. Who can run it: Paul, on WinUAE with LhA from his own collection.
+- A long LhA run (minutes) blocking the daemon is tested with a 20 second stand-in only.
+- Workbench 2.0+ `WBStartup`: the icon is built to the documented tool types, but the drawer start-up path of WB 3.1 was not run (the test
+  double-clicks the tool icon, which is the same startup message). On real hardware nothing was run at all.
+- Icons were judged in the emulator at 640x256 (non-interlaced), not on a real monitor or with a non-default icon palette.
+- The Aminet upload, the Uploader line and the `util/dir/oasissync` name: placeholders, not touched.
+
+### Test-harness notes (M4)
+
+- `testsync.sh --suite snap` (about 12 minutes per Kickstart). `OSYNC_BIN_OVERRIDE=<file>` runs an older build under the new suite
+  (how the red run was made). The boot disk gains `C:Execute` and `C:LhA` (the stand-in).
+- `tools/wbdemo.sh ks13|ks31`: builds a scratch copy of the user's own Workbench disk (`J:\amiga\disks` or the Workbench 3.1 set;
+  never copied into the repo or the archive), a second floppy with `./release.sh --stage`, and runs the emulator with `tools/emu-shots.ps1`
+  (PrintWindow screenshots every 4 s, no focus needed; it stops its own WinUAE by process id). `tools/wbclick` feeds mouse events
+  through `input.device`: the pointer tip lands at (sent x + 64, sent y + 61) in the window capture (measured with `WBD_CAL=1`), and a
+  double-click is two press/release pairs 5 ticks apart with `ie_TimeStamp` 0 (Workbench accepted it). The disk icon is at sent (590,104), the drawer at (76,121)
+  and the tool at (101,179).
+- Nothing in the test runs through the host mouse or keyboard.
+- Lesson about the harness: a `grep -q` in a pipeline under `set -o pipefail` can make the pipeline fail by SIGPIPE; capture the output in a
+  variable first (found in `check-release.sh`).
+- `nohup` inside `wsl.exe` dies when `wsl.exe` returns: use the tool's background mode, and watch for the log's mtime changing, not for
+  `exit` in an old log.

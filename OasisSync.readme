@@ -10,12 +10,15 @@ Requires:     Nothing extra. Any Amiga, 512K is plenty. (LhA for snapshots.)
 OasisSync 1.0 - (c) 2026 Desert Palms Software. Written by Paul Seibert.
 Freeware.
 
+Screenshots (one is also in the archive: Screenshot.png):
+  https://github.com/PaulSeibert/amiga-oasissync/tree/main/docs/media
+
 OasisSync keeps one drawer up to date from another, quietly, in the
 background. Point it at a source and a target (a games drawer and a USB
 stick, a work drawer and a floppy) and it copies what is new or newer,
-and nothing else. It is a companion to the Oasis file manager and works
-from the CLI, from Workbench, or from Oasis's menu. It is written in C
-for AmigaOS 1.3 (V33) and runs unchanged on 2.x and 3.x.
+and nothing else. It is a companion to the Oasis file manager, works
+from the CLI or from Workbench, and is written in C for AmigaOS 1.3
+(V33); it runs unchanged on 2.x and 3.x.
 
 What it does
 ------------
@@ -33,18 +36,48 @@ What it does
    later. No "insert volume" requester can freeze it.
  * Sleeps while idle: it waits on a timer and a command port and uses
    no CPU between jobs.
- * Optional snapshot: after a job it can pack the target with your own
-   LhA. LhA is separate shareware and is not included.
+ * Optional snapshot: after a job it can pack the target into an LhA
+   archive, with a date in the name if you like. It uses your own LhA
+   (LhA is separate shareware and is not included). A failed or
+   stopped snapshot never leaves a half archive and never damages the
+   previous one.
+ * Every start-up problem is explained, even when you start it by
+   double-clicking its icon (the reason goes to the log).
 
 Commands
 --------
 
- OasisSync START          run as the daemon (Run >NIL: OasisSync START)
+ OasisSync START          run as the daemon (Run >NIL: <NIL: OasisSync START)
  OasisSync NOW [job]      run a job now (in the daemon, or once alone)
  OasisSync DRY [job]      show what would happen, change nothing
  OasisSync STATUS, PAUSE, RESUME, ABORT, RELOAD, STOP
+ OasisSync RUN src dst    one ad-hoc mirror, no prefs needed
+ OasisSync ABOUT          version and credits
 
-Settings go in S:OasisSync.prefs (see the example in the archive).
+Settings go in S:OasisSync.prefs (see the example in the archive):
+
+ JOB "Games" SOURCE "DH0:Games" TARGET "USB0:Games" EVERY 30
+ EXCLUDE #?.tmp
+ JOB "Work" SOURCE "DH0:Work" TARGET "DF1:" EVERY 120 PRUNE MAXPRUNE 5
+ SNAPSHOT "DH0:Backups/work.lha" DATED
+ LHA "DH0:C/LhA"
+
+SNAPSHOT belongs to the JOB above it. Without DATED the archive is
+replaced; with DATED each change makes a new work-YYYYMMDD-HHMM.lha and
+old ones are never deleted. A problem in the file is reported with its
+line number and never stops the other jobs.
+
+Starting it
+-----------
+
+ * From the startup-sequence: Run >NIL: <NIL: OasisSync START
+ * From Workbench: double-click the OasisSync icon. Its tool types
+   PREFS= and PRIORITY= name the prefs file and the task priority.
+ * Workbench 2.0 and later: copy the program and WBStartup/OasisSync.info
+   to SYS:WBStartup (the icon says DONOTWAIT, so Workbench does not wait
+   for a program that keeps running).
+ * When the icon cannot start it (no prefs file, no JOB) the reason is
+   written to the log file, or to RAM:OasisSync.log if there is none.
 
 Technical notes
 ---------------
@@ -52,15 +85,21 @@ Technical notes
  * Works through AmigaDOS (Examine/ExNext, Open/Read/Write), so it
    serves any filesystem that has a handler, but it has no FAT handler
    of its own: a FAT USB stick needs CrossDOS or FAT95.
- * One buffer, allocated once at start. Resident size: @@MEASURE@@ KB.
+ * One buffer, allocated once per run. Program 41 KB; while idle the
+   daemon holds about 61 KB (64 KB on 3.1), during a run about 104 KB.
+ * The snapshot waits for LhA: commands to the daemon (even STATUS) are
+   answered when LhA has finished, and a STOP that arrives meanwhile
+   throws the new archive away.
  * Built with GCC 6.5 (bebbo's amiga-gcc) and vasm for the 68000.
- * Tested on Kickstart 1.3 (A500, OCS) and Kickstart 3.1 under WinUAE.
-   Not tested on real hardware, and not on a real FAT stick.
+ * Tested on Kickstart 1.3 (A500, OCS) and Kickstart 3.1 under WinUAE,
+   including a real Workbench double-click. The snapshot was tested with
+   a stand-in for LhA, not with LhA itself. Not tested on real hardware,
+   and not on a real FAT stick.
 
 History
 -------
 
- 1.0 (@@DATE@@)  First release.
+ 1.0 (9.12.2026)  First release.
 
 Copyright and distribution
 --------------------------
@@ -74,6 +113,16 @@ cover disks and CD-ROM collections.
 
 OasisSync is provided "as is", without warranty of any kind. Use it at
 your own risk, and keep a second copy of anything you cannot replace.
+
+Files in the archive
+--------------------
+
+ OasisSync.info                  drawer icon
+ OasisSync/OasisSync             the program (and its icon)
+ OasisSync/OasisSync.readme      this file
+ OasisSync/OasisSync.prefs       example prefs
+ OasisSync/Screenshot.png        a WinUAE capture of the daemon
+ OasisSync/WBStartup/OasisSync.info   icon for SYS:WBStartup (WB 2.0+)
 
 See also
 --------
@@ -92,5 +141,3 @@ OasisSync is the partner of Oasis, the two-pane file manager.
 Source code: https://github.com/PaulSeibert/amiga-oasissync
 
 Desert Palms Software makes new software for classic Amiga computers.
-
-[DRAFT: delete this line, fill every @@ marker, then release.sh will run]

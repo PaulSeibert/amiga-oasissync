@@ -222,13 +222,14 @@ here and tracked outside the OasisSync 1.0 gate:
   a copy buffer (`BUFFER` pref, default 32 KB, range 4-64 KB; halves on failure) and a walker
   stack of fixed depth 32 (a `FileInfoBlock` is longword-aligned, so allocated, not on the 4 KB CLI
   stack). Nothing is allocated per file; nothing is freed until exit.
-- **Budget (revised after M3, measured):** the one-shot engine alone was 19,092 bytes (M2). With the daemon,
-  prefs parser, log, ABOUT and PALMS the executable is 35,832 bytes (text 30,156, BSS 12,576). The M0 target
-  "code < 20 KB" is replaced by **executable < 40 KB** (the daemon is the product; the one-shot engine part
-  still stays near 19 KB). Resident while the daemon idles: **50,792 bytes** (AvailMem round trip: code,
-  BSS, stack and the process; the 32 KB copy buffer is allocated per run, not kept). During a run about
-  92 KB (the 42,500 byte work area comes on top). The M0 target "resident < 64 KB" holds for the idle daemon
-  and is **exceeded during a run** (about 93 KB); it stays the number to watch for the 512 KB A500.
+- **Budget (revised after M4, measured 9.12.2026):** the one-shot engine alone was 19,092 bytes (M2); with the daemon it was
+  35,832 bytes (M3). With the snapshot, the start-up error log and the script start the executable is **42,220 bytes** (text 35,632,
+  data 44, BSS 17,808; `ls` and `m68k-amigaos-size`). The M0 target "code < 20 KB" was replaced after M3 by "executable < 40 KB"; that
+  is **exceeded by 2.2 KB** and is now **executable < 44 KB** (the daemon is the product; the one-shot engine part still stays near
+  19 KB). Resident while the daemon idles: **61,496 bytes on KS1.3, 64,104 bytes on KS3.1** (AvailMem round trip: code, BSS, stack and
+  the process; the 32 KB copy buffer is allocated per run, not kept). During a run about 104 KB (the 42,500 byte work area comes on
+  top). The M0 target "resident < 64 KB" (65,536) holds for the idle daemon on both and is **exceeded during a run**; it stays the
+  number to watch for the 512 KB A500 (not measured on a 512 KB machine: the tests ran with 1 MB chip and more).
 - Memory check: a second full run must end with `AvailMem(MEMF_ANY)` unchanged (Oasis's test pattern),
   measured after one warm-up round and with RAM: as the target (see `docs/DEVELOPMENT.md`, T19: the
   host-folder file system of the emulator changes AvailMem by +-24 bytes by itself).

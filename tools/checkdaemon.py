@@ -107,7 +107,7 @@ def phase_lifecycle(r):
     tag = 'r%d' % r
     s1, s2, s3, s4 = status(R + '-status1'), status(R + '-status2'), status(R + '-status3'), status(R + '-status4')
     check(s1 is not None and s1['state'] == 'idle' and s1['wakeups'] == 0 and s1['seen'] == 0 and s1['protocol'] == 1 and
-          s1['version'] == '0.5', tag + ' T16 START then STATUS: idle, protocol 1, version 0.5, no wakeups, nothing seen', str(s1))
+          s1['version'] == '1.0', tag + ' T16 START then STATUS: idle, protocol 1, version 1.0, no wakeups, nothing seen', str(s1))
     t = out(R + '-start2') or ''
     check('already running' in t, tag + ' T17 a second START is refused ("already running")', t[:80])
     t = out(R + '-now') or ''
@@ -142,7 +142,7 @@ def phase_lifecycle(r):
     lines = lg.splitlines()
     check(bool(lines) and all(seconds(x) is not None for x in lines), tag + ' every log line is time-stamped HH:MM:SS',
           str([x for x in lines if seconds(x) is None][:2]))
-    need = ['START OasisSync 0.5 priority -5', 'SETUP 2 job(s) from Work:os/dm/prefs/a-%s.prefs' % R, 'COMMAND NOW',
+    need = ['START OasisSync 1.0 priority -5', 'SETUP 2 job(s) from Work:os/dm/prefs/a-%s.prefs' % R, 'COMMAND NOW',
             'JOB Alpha Work:os/dm/src -> Work:os/dm/%s/alpha' % R, 'COPY a.txt', 'COPY deep/x/y/g.txt', 'JOB Beta',
             'PRUNE old.txt', 'COMMAND PAUSE', 'COMMAND STOP', 'STOP the daemon ends']
     miss = [n for n in need if n not in lg]
@@ -321,7 +321,7 @@ def phase_wb():
     check('NOW done' in (out('wb-now') or ''), 'T20 NOW accepted')
     check(s2 is not None and s2['seen'] == 4 and s2['copied'] == 4 and s2['errors'] == 0, 'T20 the job from the icon\'s PREFS tool type ran', str(s2))
     lg = logfile('wb')
-    check('START OasisSync 0.5 priority -3' in lg, 'T20 the icon\'s PRIORITY=-3 tool type was used', lg[:200])
+    check('START OasisSync 1.0 priority -3' in lg, 'T20 the icon\'s PRIORITY=-3 tool type was used', lg[:200])
     check('SETUP 1 job(s) from Work:os/dm/prefs/wb.prefs' in lg, 'T20 the icon\'s PREFS= tool type named the prefs file')
     check('STOP done' in (out('wb-stop') or '') and 'not running' in s3, 'T20 STOP answered, the port is gone')
     ts = [l for l in (out('tstate-wb-after') or '').splitlines() if l.startswith('TASK')]
@@ -351,7 +351,7 @@ def phase_about():
              ('Rubiksaver', 'util/blank/rubiksaver'), ('Saddle', 'demo/misc/saddle')]
     miss = [n for n, path in names if not re.search(r'^\s*%s\s+%s\b' % (n, re.escape(path)), a, re.M)]
     check('More from Desert Palms Software' in a and not miss, 'ABOUT: credits and the five "More from Desert Palms Software" entries with their Aminet paths', str(miss) + a[:200])
-    check('OasisSync 0.5' in a and 'Paul Seibert' in a, 'ABOUT: version and author')
+    check('OasisSync 1.0' in a and 'Paul Seibert' in a, 'ABOUT: version and author')
     check(max((len(x) for x in a.splitlines()), default=999) <= 78, 'ABOUT: no line over 78 columns', str(max((len(x) for x in a.splitlines()), default=0)))
     check('\\|/' in p and 'Thank you' in p and '~~~' in p, 'PALMS: an oasis with palm trees and a thank-you line', p[:200])
     check(max((len(x) for x in p.splitlines()), default=999) <= 78, 'PALMS: no line over 78 columns')

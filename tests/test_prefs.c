@@ -88,6 +88,14 @@ int main(int argc, char **argv)
         file[n] = 0;
         run("examples/OasisSync.prefs parses without a problem", file, NOPROB);
         ok(n > 0 && P.njobs == 2, "the example file has its two jobs", "");
+        {   /* the commented SNAPSHOT and LHA lines of the example work when the user takes the ";" away */
+            char *q;
+            while ((q = strstr(file, "; SNAPSHOT")) || (q = strstr(file, "; LHA")))
+                q[0] = ' ';
+            run("examples/OasisSync.prefs with SNAPSHOT and LHA switched on", file, NOPROB);
+            ok(P.njobs == 2 && !strcmp(P.job[1].snap, "DH0:Backups/work.lha") && P.job[1].snap_dated == 1 && !P.job[0].snap[0] &&
+               !strcmp(P.lha, "DH0:C/LhA"), "the example's snapshot belongs to Work, is DATED, and LHA is set", "");
+        }
     }
     /* defaults of an empty file */
     run("empty file", "", NOPROB);

@@ -8,6 +8,8 @@
 #   --suite m0     only T01, one round (the M0 harness proof)
 #   --suite daemon the M3 daemon suite (tools/checkdaemon.py): START/STATUS/NOW/PAUSE/STOP, IPC, prefs errors,
 #                  RELOAD, idle cost, the 60 s schedule, STOP during a copy, log cap, Workbench start, ABOUT/PALMS
+#   --suite snap   the M4 snapshot suite (tools/checksnap.py): LhA stand-ins, missing LhA, failing LhA, STOP while LhA runs, dated
+#                  names, foreground NOW, memory over three rounds, fatal start-up errors of a Workbench start
 #   --suite perf   throughput: OasisSync RUN against Oasis's own COPY (tools/checkperf.py)
 #   --suite t19    the AvailMem bisection of T19 (tools/checkt19.py): one stage at a time, two rounds
 #   --suite t19full  the full M1 sequence with an AvailMem dump after every single command
@@ -51,6 +53,7 @@ case "$SUITE" in
   m2)   TESTS=t07,t08,t09,t11,t12a,t12b,t12c,t12d,t12e,t13a,t13b,t14,t19a; ROUNDS=1,2,3; TAG=$KICK-m2 ;;
   perf) TESTS=; ROUNDS=1; TAG=$KICK-perf ;;
   daemon) TESTS=; ROUNDS=1,2,3; TAG=$KICK-daemon ;;
+  snap) TESTS=; ROUNDS=1,2,3; TAG=$KICK-snap ;;
   t19)  TESTS=; ROUNDS=1,2; TAG=$KICK-t19 ;;
   t19full) TESTS=t01,t02,t03,t05,t06,t10; ROUNDS=1,2,3; TAG=$KICK-t19full ;;
   *) echo "unknown suite $SUITE" >&2; exit 2 ;;
@@ -61,6 +64,8 @@ esac
 [ -f "$OASIS_BIN" ] || { echo "need the Oasis binary at $OASIS_BIN (OASIS_BIN)" >&2; exit 2; }
 
 ./build.sh >/dev/null
+# OSYNC_BIN_OVERRIDE=<file>: test an older or other build of the program with the new suite (how a red run is made)
+[ -z "${OSYNC_BIN_OVERRIDE:-}" ] || cp "$OSYNC_BIN_OVERRIDE" build/oasissync
 if [ "$SUITE" = perf ]; then
   python3 tools/mkfixture.py "$SHARE" --icon build/oasissync.info --perf
   python3 tools/mkstartup.py --perf > build/startup-sequence
@@ -69,6 +74,13 @@ elif [ "$SUITE" = daemon ]; then
   cp build/oasissync "$SHARE/os/dm/wb/oasissync"              # the Workbench start: the program and an icon with tool types
   python3 tools/mkicon.py --tooltype 'PREFS=Work:os/dm/prefs/wb.prefs' --tooltype 'PRIORITY=-3' art/icon.txt "$SHARE/os/dm/wb/oasissync.info" 8192
   python3 tools/mkstartup.py --daemon > build/startup-sequence
+elif [ "$SUITE" = snap ]; then
+  python3 tools/mkfixture.py "$SHARE" --icon build/oasissync.info --snap
+  for f in fakelha fakelhafail fakelhaslow; do cp build/$f "$SHARE/os/sn/bin/$f"; done
+  for d in wbA wbB; do cp build/oasissync "$SHARE/os/sn/$d/oasissync"; done
+  python3 tools/mkicon.py --tooltype 'PREFS=Work:os/sn/nofile.prefs' art/icon.txt "$SHARE/os/sn/wbA/oasissync.info" 8192
+  python3 tools/mkicon.py --tooltype 'PREFS=Work:os/sn/prefs/wbb.prefs' art/icon.txt "$SHARE/os/sn/wbB/oasissync.info" 8192
+  python3 tools/mkstartup.py --snap > build/startup-sequence
 elif [ "$SUITE" = t19 ]; then
   python3 tools/mkfixture.py "$SHARE" --icon build/oasissync.info --t19
   python3 tools/mkstartup.py --t19 > build/startup-sequence
@@ -82,17 +94,17 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" -v "$(dirname "$WB13_ADF")
   "${AGK_TOOLCHAIN_IMAGE:-amigadev/crosstools:m68k-amigaos}" sh -euc "
   wb='/wb/$(basename "$WB13_ADF")'
   mkdir -p build/c
-  for c in FailAt Echo FileNote Protect Rename Delete Run Wait; do xdftool \"\$wb\" read c/\$c build/c/\$c; done
+  for c in Execute FailAt Echo FileNote Protect Rename Delete Run Wait; do xdftool \"\$wb\" read c/\$c build/c/\$c; done
   xdftool \"\$wb\" read l/Ram-Handler build/c/Ram-Handler
   xdftool \"\$wb\" read libs/icon.library build/c/icon.library
   rm -f build/os-test.adf
   xdftool build/os-test.adf format OasisSyncTest ofs + boot install \
     + write build/oasissync oasissync + write build/oasissync-count oasissync-count + write build/oasis-ref oasis + write build/ticks ticks \
     + write build/spin spin + write build/wbstart wbstart + write build/ipcsend ipcsend + write build/tstate tstate \
-    + makedir c + write build/c/FailAt c/FailAt + write build/c/Echo c/Echo \
+    + makedir c + write build/c/Execute c/Execute + write build/c/FailAt c/FailAt + write build/c/Echo c/Echo \
     + write build/c/FileNote c/FileNote + write build/c/Protect c/Protect \
     + write build/c/Rename c/Rename + write build/c/Delete c/Delete \
-    + write build/c/Run c/Run + write build/c/Wait c/Wait \
+    + write build/c/Run c/Run + write build/c/Wait c/Wait + write build/fakelha c/LhA \
     + makedir l + write build/c/Ram-Handler l/Ram-Handler \
     + makedir libs + write build/c/icon.library libs/icon.library \
     + makedir s + write build/startup-sequence s/startup-sequence >/dev/null
@@ -131,6 +143,8 @@ if [ "$SUITE" = perf ]; then
   python3 tools/checkperf.py "$SHARE" --kick "$KICK" --results "$tmpd" | tee "$tmpd/checkperf.log"
 elif [ "$SUITE" = daemon ]; then
   python3 tools/checkdaemon.py "$SHARE" --kick "$KICK" --results "$tmpd" | tee "$tmpd/checkdaemon.log"
+elif [ "$SUITE" = snap ]; then
+  python3 tools/checksnap.py "$SHARE" --kick "$KICK" --results "$tmpd" | tee "$tmpd/checksnap.log"
 elif [ "$SUITE" = t19 ] || [ "$SUITE" = t19full ]; then
   python3 tools/checkt19.py "$SHARE" --kick "$KICK" --results "$tmpd" | tee "$tmpd/checkt19.log"
 else

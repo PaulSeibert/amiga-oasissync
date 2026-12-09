@@ -1,9 +1,15 @@
-; OasisSync.prefs - copy to S:OasisSync.prefs. ';' starts a comment.
-; One JOB per line; EXCLUDE lines apply to the JOB above them.
+; OasisSync.prefs - copy to S:OasisSync.prefs. ";" starts a comment.
+; One JOB per line; EXCLUDE and SNAPSHOT lines apply to the JOB above them.
 JOB "Games" SOURCE "DH0:Games" TARGET "USB0:Games" EVERY 30
 EXCLUDE #?.tmp
 EXCLUDE #?.bak
 JOB "Work" SOURCE "DH0:Work" TARGET "DF1:" EVERY 120
+; After a run that changed something, pack the target of the job above with
+; your own LhA (not included; C:LhA unless LHA says where it is). DATED adds
+; -YYYYMMDD-HHMM to the name; old archives are never deleted. The drawer
+; must exist and must not lie inside the target.
+; SNAPSHOT "DH0:Backups/work.lha" DATED
+; LHA "DH0:C/LhA"
 LOG "RAM:OasisSync.log"
 BUFFER 32
 TOLERANCE 2

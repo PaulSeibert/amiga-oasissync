@@ -14,6 +14,9 @@ and the empty targets SHARE/os/perf/a..d.
 
 --t19 additionally makes SHARE/os/t19 (tiny trees for the AvailMem bisection of T19).
 
+--snap additionally makes SHARE/os/sn (the snapshot suite of M4: sources, prefs files for every case, planted
+archives, the three stand-ins for LhA are copied in by testsync.sh); the manifest gets an "sn" entry.
+
 --daemon additionally makes SHARE/os/dm (the daemon suite of M3: two small source trees, the prefs files,
 the empty or planted targets per round, a planted 70 KB log); the manifest gets a "dm" entry.
 
@@ -161,6 +164,63 @@ def dm_fixture(root, man):
     prefs('trim.prefs', 'JOB "Trim" SOURCE "%s/src2" TARGET "%s/rtrim/t"\nLOG "%s/trim/trim.log"\n' % (D, D, D))
     prefs('wb.prefs', 'JOB "WB" SOURCE "%s/src2" TARGET "%s/rwb/w"\nLOG "Work:os/out/dm-wb.log"\n' % (D, D))
     os.makedirs(os.path.join(dm, 'wb'))
+
+
+SN_SRC = {'a.txt': ('text', 'alpha line\n', 700), 'sub/b.txt': ('text', 'beta line\n', 1500), 'c.bin': ('bin', 'sn-c', 4000)}
+
+
+def sn_fixture(root, man):
+    """SHARE/os/sn: the snapshot suite (tools/checksnap.py says what is expected). `src` is never written by anything
+    (checked byte for byte at the end); srcmodA and srcmodB are changed by the boot disk between runs."""
+    sn = os.path.join(root, 'sn')
+    man['sn'] = {'src': {}, 'plants': {}}
+    n = 0
+    for name in ('src', 'srcmodA', 'srcmodB'):
+        for rel, (kind, a, size) in SN_SRC.items():
+            data = text(a, size) if kind == 'text' else det(size, a)
+            n += 1
+            write(os.path.join(sn, name, rel), data, BASE + 11000 + n * 29)
+            if name == 'src':
+                man['sn']['src'][rel] = {'size': len(data), 'sha': sha(data), 'mtime': BASE + 11000 + n * 29}
+    os.makedirs(os.path.join(sn, 'bin'))
+    os.makedirs(os.path.join(sn, 'arch'))
+    for k in ('failplant.lha', 'stopplant.lha'):                  # an earlier good archive that a failed or abandoned snapshot must not damage
+        data = ('OLD ARCHIVE %s\n' % k).encode('latin-1')
+        write(os.path.join(sn, 'arch', k), data, BASE + 12000)
+        man['sn']['plants'][k] = {'size': len(data), 'sha': sha(data), 'mtime': BASE + 12000}
+    for d in ('c1', 'c3', 'ramlog'):
+        os.makedirs(os.path.join(sn, d))
+    for d in ('tfixed', 'tdated', 'tnolha', 'tfail', 'tstop', 'tdflt', 'tfg', 'tdry', 'tin', 'tin2', 'wbA', 'wbB'):
+        os.makedirs(os.path.join(sn, d))
+    for r in (1, 2, 3):
+        os.makedirs(os.path.join(sn, 'tm', 'r%d' % r))
+    pf = os.path.join(sn, 'prefs')
+    os.makedirs(pf)
+    S = 'Work:os/sn'
+
+    def prefs(name, body):
+        with open(os.path.join(pf, name), 'w', newline='\n') as f:
+            f.write(body)
+
+    def one(name, job, src, tgt, snap, lha, log, extra=''):
+        prefs(name + '.prefs', 'JOB "%s" SOURCE "%s/%s" TARGET "%s/%s"\n%sSNAPSHOT "%s"%s\nLOG "Work:os/out/sn-%s.log"\n%s' % (
+            job, S, src, S, tgt, '', snap, extra, log, ('LHA "%s"\n' % lha) if lha else ''))
+
+    one('fixed', 'Fixed', 'srcmodA', 'tfixed', S + '/arch/fixed.lha', S + '/bin/fakelha', 'fixed')
+    one('dated', 'Dated', 'srcmodB', 'tdated', S + '/arch/dated.lha', S + '/bin/fakelha', 'dated', ' DATED')
+    one('nolha', 'NoLha', 'src', 'tnolha', S + '/arch/nolha.lha', S + '/bin/nolha', 'nolha')
+    one('fail', 'Fail', 'src', 'tfail', S + '/arch/failplant.lha', S + '/bin/fakelhafail', 'fail')
+    one('stop', 'Stop', 'src', 'tstop', S + '/arch/stopplant.lha', S + '/bin/fakelhaslow', 'stop')
+    one('dflt', 'Dflt', 'src', 'tdflt', S + '/arch/default.lha', None, 'dflt')
+    one('fg', 'Fg', 'src', 'tfg', S + '/arch/fg.lha', S + '/bin/fakelha', 'fg')
+    one('dry', 'Dry', 'src', 'tdry', S + '/arch/dry.lha', S + '/bin/fakelha', 'dry')
+    # the textual check catches the plain case when the prefs are read; the "//" (parent) spelling gets past the text and is
+    # caught at run time by comparing the locks
+    one('in', 'In', 'src', 'tin', S + '/tin/x.lha', S + '/bin/fakelha', 'in')
+    one('in2', 'In2', 'src', 'tin2', S + '/arch//tin2/x.lha', S + '/bin/fakelha', 'in2')
+    for r in (1, 2, 3):
+        one('m-r%d' % r, 'M%d' % r, 'src', 'tm/r%d' % r, S + '/arch/m-r%d.lha' % r, S + '/bin/fakelha', 'm-r%d' % r)
+    prefs('wbb.prefs', '; Workbench start with no job in the file\nLOG "Work:os/out/sn-wbb.log"\nFROBNICATE 1\nBUFFER 32\n')
 
 
 def main():
@@ -339,6 +399,8 @@ def main():
             write(os.path.join(r, 'x3'), b'note me\n', BASE)
     if '--daemon' in argv:
         dm_fixture(root, man)
+    if '--snap' in argv:
+        sn_fixture(root, man)
     json.dump(man, open(os.path.join(root, 'manifest.json'), 'w'), indent=1, sort_keys=True)
     print('fixture: %d source files in %s' % (len(files), src))
 

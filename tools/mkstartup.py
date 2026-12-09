@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """Write the startup-sequence of the OasisSync test disk (AmigaDOS 1.3 syntax).
 
-    mkstartup.py [--tests t01,t02,...] [--rounds 1,2] [--perf] [--t19] [--daemon]
+    mkstartup.py [--tests t01,t02,...] [--rounds 1,2] [--perf] [--t19] [--daemon] [--snap]
 
 --daemon writes the M3 daemon suite (T15-T18, T20, ABOUT/PALMS): the daemon is started with
 "run >NIL: <NIL: oasissync START PREFS ..." and controlled with the same program; `wait` (Commodore's
 C:Wait) paces it. Every step's output goes to Work:os/out/dm-<name>.txt for tools/checkdaemon.py.
+
+--snap writes the M4 snapshot suite (SPEC 10; fatal start-up errors without a console): the daemon with stand-ins for
+LhA (tools/fakelha.c), a missing LhA, a failing one, a STOP while LhA runs, the default C:LhA, dated names, the foreground
+NOW, DRY, an archive inside the target, memory over three rounds, and two Workbench starts that must fail with a reason in
+a file. Output goes to Work:os/out/sn-<name>.txt for tools/checksnap.py.
 
 Every test runs "oasissync RUN" with its output in Work:os/out/rN-tNN.txt, then dumps the target
 tree (rN-tNN-tree.txt) and the SOURCE tree again (rN-tNN-src.txt: T04, the source must never
@@ -277,6 +282,134 @@ def daemon():
     sys.stdout.write('\n'.join(L) + '\n')
 
 
+def snap():
+    """the snapshot suite (see mkfixture.sn_fixture for the files)"""
+    S = W + '/sn'
+    P = S + '/prefs'
+    A = S + '/arch'
+    L = ['failat 21', 'echo >%s/start.txt "boot ok"' % OUT]
+
+    def o(name):
+        return '%s/sn-%s.txt' % (OUT, name)
+
+    def sync(name, args):
+        L.append('oasissync >%s %s' % (o(name), args))
+
+    def bg(p):
+        L.append('run >NIL: <NIL: oasissync START PREFS %s/%s.prefs' % (P, p))
+
+    def mem(name):
+        L.append('oasis >%s CMD MEM' % o('mem-' + name))
+
+    def tree(path, name):
+        L.append('oasis >%s CMD TREE %s' % (o('tree-' + name), path))
+
+    def keep(path, name):                   # a copy of one file, taken at this moment, in drawer Work:os/sn/<name>
+        L.append('oasis >%s CMD COPY %s TO %s/%s' % (o('copy-' + name), path, S, name))
+
+    def wait(n):
+        L.append('wait %d' % n)
+
+    tree(S + '/src', 'src-before')
+    mem('base')
+    # memory: start, one run with a snapshot, STOP, three rounds (round 1 is the warm-up)
+    for r in (1, 2, 3):
+        bg('m-r%d' % r)
+        wait(3)
+        sync('r%d-now' % r, 'NOW')
+        wait(8)
+        sync('r%d-status' % r, 'STATUS')
+        sync('r%d-stop' % r, 'STOP')
+        wait(2)
+        tree(A, 'r%d-arch' % r)
+        mem('r%d-after' % r)
+    # fixed name: made; run again with nothing changed (skipped); a file added (replaced, no leftover)
+    bg('fixed')
+    wait(3)
+    sync('fixed-now1', 'NOW')
+    wait(8)
+    tree(A, 'fixed-1')
+    keep(A + '/fixed.lha', 'c1')
+    sync('fixed-now2', 'NOW')
+    wait(6)
+    tree(A, 'fixed-2')
+    L.append('echo >%s/srcmodA/new.txt "a file that appeared later"' % S)
+    sync('fixed-now3', 'NOW')
+    wait(8)
+    tree(A, 'fixed-3')
+    keep(A + '/fixed.lha', 'c3')
+    sync('fixed-status', 'STATUS')
+    sync('fixed-stop', 'STOP')
+    wait(2)
+    # dated name: one archive; nothing changed: none; a change a minute later: a second one
+    bg('dated')
+    wait(3)
+    sync('dated-now1', 'NOW')
+    wait(8)
+    tree(A, 'dated-1')
+    sync('dated-now2', 'NOW')
+    wait(6)
+    tree(A, 'dated-2')
+    L.append('echo >%s/srcmodB/new.txt "a file that appeared later"' % S)
+    wait(62)
+    sync('dated-now3', 'NOW')
+    wait(8)
+    tree(A, 'dated-3')
+    sync('dated-stop', 'STOP')
+    wait(2)
+    # LhA not there: a log line, exit 5 in the status, the mirror stands, no archive, the daemon lives on
+    bg('nolha')
+    wait(3)
+    sync('nolha-now', 'NOW')
+    wait(8)
+    sync('nolha-status', 'STATUS')
+    sync('nolha-stop', 'STOP')
+    wait(2)
+    # LhA fails and leaves half an archive: result 10, the earlier archive untouched, no temp left
+    bg('fail')
+    wait(3)
+    sync('fail-now', 'NOW')
+    wait(8)
+    sync('fail-status', 'STATUS')
+    sync('fail-stop', 'STOP')
+    wait(2)
+    tree(A, 'fail-arch')
+    # STOP arrives while LhA runs (the stand-in waits 20 s): answered when LhA is done, nothing is put in place
+    bg('stop')
+    wait(3)
+    sync('stop-now', 'NOW')
+    wait(6)
+    sync('stop-stop', 'STOP')
+    wait(2)
+    sync('stop-status', 'STATUS')
+    tree(A, 'stop-arch')
+    # no LHA keyword: C:LhA is used
+    bg('dflt')
+    wait(3)
+    sync('dflt-now', 'NOW')
+    wait(8)
+    sync('dflt-status', 'STATUS')
+    sync('dflt-stop', 'STOP')
+    wait(2)
+    # no daemon: NOW makes the snapshot in the foreground, DRY never does; the archive inside the target is refused
+    sync('fg-now', 'NOW PREFS %s/fg.prefs' % P)
+    sync('dry', 'DRY PREFS %s/dry.prefs' % P)
+    sync('in-dry', 'DRY PREFS %s/in.prefs' % P)
+    sync('in2-now', 'NOW PREFS %s/in2.prefs' % P)
+    tree(S + '/tin2', 'in2-target')
+    tree(A, 'end-arch')
+    # fatal start-up errors started the Workbench way (no console): the reason must end up in a file
+    L.append('run <NIL: >NIL: wbstart %s/wbA oasissync %s' % (S, o('wbstartA')))
+    wait(4)
+    keep('RAM:OasisSync.log', 'ramlog')
+    L.append('run <NIL: >NIL: wbstart %s/wbB oasissync %s' % (S, o('wbstartB')))
+    wait(4)
+    tree(S + '/src', 'src-after')
+    mem('end')
+    L.append('echo >%s/done.txt "done"' % OUT)
+    sys.stdout.write('\n'.join(L) + '\n')
+
+
 def tree(dst, name):
     return 'oasis >%s/%s.txt CMD TREE %s' % (OUT, name, dst)
 
@@ -356,6 +489,8 @@ def main():
         return t19()
     if '--daemon' in a:
         return daemon()
+    if '--snap' in a:
+        return snap()
     tests = a[a.index('--tests') + 1].split(',') if '--tests' in a else list(TESTS)
     rounds = [int(x) for x in a[a.index('--rounds') + 1].split(',')] if '--rounds' in a else [1, 2]
     L = ['failat 21',

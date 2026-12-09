@@ -1,8 +1,9 @@
-# Files copied unchanged from Oasis (same author). Origin: github.com/PaulSeibert/amiga-oasis,
+# Files copied from Oasis (same author), unchanged except dos13.c (flagged patched, below). Origin: github.com/PaulSeibert/amiga-oasis,
 # ~/amiga-sw/oasis, commit b787858f384ee23931cc33664656ea3ef59a40e3, src/<file>. Copied 8.12.2026.
 # util.c/util.h (string helpers, RawDoFmt formatting) are needed by dos13.c, so they travel too.
+# dos13.c is flagged 'patched': it is Oasis's file plus docs/OASIS-PATCH.md (SPEC section 7).
 # checksum (sha256)                                                  file
-71b6c10eac9801a489331e07d93a408b1db34149a93e83d687859bae0b9cd3cf  dos13.c
+3c3f3964a4b94246b363a64f43fd8b051310bdb773ad12788003c9962005b3f3  dos13.c patched
 4b24654670c4e650e1d058b5ee073c8a28d38a3c93fb4bf70cca20f72d15c8c0  dos13.h
 c288819d48c937824edfe9e4911a3fb4996023466087565d12da79a059442847  match.c
 ee5eeb7dce5cf1e78e1372169c09b1f354543f3f1bb6388ce25b9fbb32c74291  match.h

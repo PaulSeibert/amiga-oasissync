@@ -19,6 +19,8 @@ struct PrefJob {
     unsigned long maxprune;      /* percent, default 10 */
     int excl0, nexcl;            /* this job's patterns are Prefs.excl[excl0 .. excl0 + nexcl - 1] */
     int line;                    /* where the JOB line is */
+    char snap[PF_PATH];          /* SNAPSHOT archive (full path, ends in .lha); empty = none (SPEC 10) */
+    int snap_dated;              /* SNAPSHOT ... DATED: -YYYYMMDD-HHMM before the .lha */
 };
 
 struct Prefs {
@@ -30,6 +32,7 @@ struct Prefs {
     unsigned long buffer_kb;     /* 4..64, default 32 */
     long tolerance;              /* seconds, default 2 */
     int priority;                /* -10..0, default -5 */
+    char lha[PF_PATH];           /* LHA program; empty = C:LhA */
 };
 
 typedef void (*PrefsErr)(int line, const char *msg, void *ud);

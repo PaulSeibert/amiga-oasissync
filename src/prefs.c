@@ -6,6 +6,7 @@
  * and the parse goes on with the next line, so one typo never costs the other jobs. */
 #include "prefs.h"
 #include "sched.h"
+#include "snapname.h"
 
 enum { TF_EOL = 1, TF_QUOTED = 2, TF_LONG = 4, TF_OPEN = 8 };
 
@@ -260,6 +261,58 @@ static void job_line(struct Ctx *c, struct Prefs *p, int *cur_ok)
     *cur_ok = 1;
 }
 
+/* SNAPSHOT "archive.lha" [DATED]: belongs to the JOB above it (SPEC 10) */
+static void snap_line(struct Ctx *c, struct Prefs *p, int cur_ok)
+{
+    struct PrefJob *j;
+    char path[PF_PATH], t[PF_PATH + 16];
+    int fl, dated = 0, good = 1, haspath;
+
+    path[0] = 0;
+    haspath = path_word(c, "SNAPSHOT", path, PF_PATH);          /* reports a missing or too long path */
+    for (;;) {                                                  /* DATED, then nothing may follow */
+        fl = token(c, val, sizeof(val));
+        if (fl & TF_EOL)
+            break;
+        if (ieq(val, "DATED") && !dated)
+            dated = 1;
+        else {
+            problem(c, "unexpected text after the value: ", val, ", ignored");
+            break;
+        }
+    }
+    if (!cur_ok) {
+        problem(c, "SNAPSHOT needs a JOB above it", 0, 0);
+        return;
+    }
+    if (haspath <= 0)
+        return;
+    j = &p->job[p->njobs - 1];
+    if (j->snap[0]) {
+        problem(c, "this job already has a SNAPSHOT, this one is ignored", 0, 0);
+        return;
+    }
+    if (!snap_pathok(path)) {
+        int k, colon = 0;
+        for (k = 0; path[k]; k++)
+            if (path[k] == ':')
+                colon = 1;
+        problem(c, colon ? "SNAPSHOT must name a file ending in .lha (at most 30 characters)"
+                         : "SNAPSHOT needs a full path with a volume name, e.g. DH0:Backups/work.lha", 0, 0);
+        good = 0;
+    } else if (dated && snap_name(t, sizeof(t), path, 1, 0, 0) < 0) {
+        problem(c, "SNAPSHOT DATED: the dated name would pass 30 characters, use a shorter name", 0, 0);
+        good = 0;
+    } else if (snap_inside(path, j->dst)) {
+        problem(c, "SNAPSHOT archive is inside the job's TARGET, ignored", 0, 0);
+        good = 0;
+    }
+    if (good) {
+        copy(j->snap, path, PF_PATH);
+        j->snap_dated = dated;
+    }
+}
+
 static void one_line(struct Ctx *c, struct Prefs *p, int *cur_ok)
 {
     int fl = token(c, kw, sizeof(kw));
@@ -311,8 +364,13 @@ static void one_line(struct Ctx *c, struct Prefs *p, int *cur_ok)
             problem(c, "PRIORITY needs a number from -10 to 0", 0, 0);
         else
             p->priority = (int)sn;
+    } else if (ieq(kw, "LHA")) {
+        char t[PF_PATH];
+        t[0] = 0;
+        if (path_word(c, "LHA path", t, PF_PATH) > 0)
+            copy(p->lha, t, PF_PATH);
     } else if (ieq(kw, "SNAPSHOT")) {
-        problem(c, "SNAPSHOT is not supported in this version, ignored", 0, 0);
+        snap_line(c, p, *cur_ok);
         return;
     } else {
         problem(c, "unknown keyword ", kw, ", ignored");

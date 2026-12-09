@@ -144,7 +144,41 @@ int main(int argc, char **argv)
     ok(P.priority == -10, "PRIORITY -10", "");
     run("TOLERANCE", "TOLERANCE 0\nTOLERANCE 3\nTOLERANCE x\nTOLERANCE -1\n", 2, (int[]){ 3, 4 }, (const char *[]){ "TOLERANCE", "TOLERANCE" });
     ok(P.tolerance == 3, "TOLERANCE 3", "");
-    run("SNAPSHOT is recognised but not supported yet", "SNAPSHOT \"DH0:b.lha\"\n", 1, (int[]){ 1 }, (const char *[]){ "SNAPSHOT" });
+    /* SNAPSHOT (SPEC 10): belongs to the JOB above it, like EXCLUDE; LHA names the program */
+    run("SNAPSHOT of a job", "JOB W SOURCE a: TARGET b:\nSNAPSHOT \"DH0:Backups/w.lha\"\n", NOPROB);
+    ok(!strcmp(P.job[0].snap, "DH0:Backups/w.lha") && P.job[0].snap_dated == 0, "SNAPSHOT: archive path kept, not dated", "");
+    run("SNAPSHOT DATED", "JOB W SOURCE a: TARGET b:\nsnapshot DH0:Backups/w.lha dated\n", NOPROB);
+    ok(!strcmp(P.job[0].snap, "DH0:Backups/w.lha") && P.job[0].snap_dated == 1, "SNAPSHOT ... DATED sets the flag (any case)", "");
+    run("SNAPSHOT belongs to the job above it",
+        "JOB A SOURCE a: TARGET b:\nJOB B SOURCE c: TARGET d:\nSNAPSHOT DH0:x/b.lha\nJOB C SOURCE e: TARGET f:\n", NOPROB);
+    ok(!P.job[0].snap[0] && !strcmp(P.job[1].snap, "DH0:x/b.lha") && !P.job[2].snap[0], "SNAPSHOT: only job B has one", "");
+    run("SNAPSHOT with no job above it", "SNAPSHOT \"DH0:b.lha\"\n", 1, (int[]){ 1 }, (const char *[]){ "JOB above" });
+    run("SNAPSHOT after a dropped job", "JOB A SOURCE a:\nSNAPSHOT DH0:b.lha\n", 2, (int[]){ 1, 2 }, (const char *[]){ "TARGET", "JOB above" });
+    run("SNAPSHOT without a path", "JOB W SOURCE a: TARGET b:\nSNAPSHOT\n", 1, (int[]){ 2 }, (const char *[]){ "SNAPSHOT" });
+    run("SNAPSHOT needs a full path", "JOB W SOURCE a: TARGET b:\nSNAPSHOT w.lha\n", 1, (int[]){ 2 }, (const char *[]){ "volume" });
+    ok(!P.job[0].snap[0], "a refused SNAPSHOT is not kept", "");
+    run("SNAPSHOT needs .lha", "JOB W SOURCE a: TARGET b:\nSNAPSHOT DH0:w.zip\n", 1, (int[]){ 2 }, (const char *[]){ ".lha" });
+    run("SNAPSHOT DATED with a name too long for 30 characters",
+        "JOB W SOURCE a: TARGET b:\nSNAPSHOT DH0:abcdefghijklm.lha DATED\n", 1, (int[]){ 2 }, (const char *[]){ "30" });
+    run("the same name is fine without DATED", "JOB W SOURCE a: TARGET b:\nSNAPSHOT DH0:abcdefghijklm.lha\n", NOPROB);
+    run("SNAPSHOT inside the TARGET", "JOB W SOURCE a: TARGET DH0:Work\nSNAPSHOT DH0:Work/x.lha\n", 1, (int[]){ 2 }, (const char *[]){ "inside" });
+    ok(!P.job[0].snap[0], "an archive inside the target is not kept", "");
+    run("SNAPSHOT next to the TARGET is fine", "JOB W SOURCE a: TARGET DH0:Work\nSNAPSHOT DH0:Work2/x.lha\n", NOPROB);
+    run("SNAPSHOT with an unknown word", "JOB W SOURCE a: TARGET b:\nSNAPSHOT DH0:b.lha WEEKLY\n", 1, (int[]){ 2 }, (const char *[]){ "WEEKLY" });
+    ok(!strcmp(P.job[0].snap, "DH0:b.lha"), "the archive stays when only a later word is wrong", "");
+    run("two SNAPSHOT lines for one job", "JOB W SOURCE a: TARGET b:\nSNAPSHOT DH0:one.lha\nSNAPSHOT DH0:two.lha\n", 1, (int[]){ 3 },
+        (const char *[]){ "already" });
+    ok(!strcmp(P.job[0].snap, "DH0:one.lha"), "the first SNAPSHOT stays", "");
+    run("LHA names the program", "LHA \"Work:Tools/LhA\"\n", NOPROB);
+    ok(!strcmp(P.lha, "Work:Tools/LhA"), "LHA path kept", "");
+    run("LHA without a path", "LHA\n", 1, (int[]){ 1 }, (const char *[]){ "LHA" });
+    run("defaults: no LHA, no SNAPSHOT", "JOB W SOURCE a: TARGET b:\n", NOPROB);
+    ok(!P.lha[0] && !P.job[0].snap[0] && P.job[0].snap_dated == 0, "defaults: LHA empty (C:LhA is used), no snapshot", "");
+    /* the example of SPEC section 10: the SNAPSHOT line below the globals belongs to the last job */
+    run("SPEC 9 example with its SNAPSHOT line",
+        "JOB \"Games\" SOURCE \"DH0:Games\" TARGET \"USB0:Games\" EVERY 30\nJOB \"Work\" SOURCE \"DH0:Work\" TARGET \"DF1:\" EVERY 120 PRUNE MAXPRUNE 5\n"
+        "LOG \"RAM:OasisSync.log\"\nBUFFER 32\nSNAPSHOT \"DH0:Backups/work.lha\"        ; optional, see section 10\n", NOPROB);
+    ok(!P.job[0].snap[0] && !strcmp(P.job[1].snap, "DH0:Backups/work.lha"), "the SNAPSHOT of the example belongs to Work", "");
     run("LOG without a path", "LOG\n", 1, (int[]){ 1 }, (const char *[]){ "LOG" });
     /* limits */
     {

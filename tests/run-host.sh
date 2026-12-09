@@ -8,6 +8,7 @@
 #   prune     the MAXPRUNE brake (tests/test_prune.c)
 #   errmap    error number -> action table of SPEC section 4 (tests/test_errmap.c)
 #   prefs     the S:OasisSync.prefs parser, T15 (tests/test_prefs.c) and the shipped example file
+#   snap      the snapshot's names, dating, inside-the-target test, LhA command line (tests/test_snap.c)
 #   proto     IPC validation, command words and schedule arithmetic, T16 T18 (tests/test_proto.c)
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -20,7 +21,9 @@ if gcc -Wall -Wextra -Isrc -o build/test_prune tests/test_prune.c src/decide.c &
 echo "== error mapping"
 if gcc -Wall -Wextra -Isrc -o build/test_errmap tests/test_errmap.c src/errtab.c && build/test_errmap; then :; else rc=1; fi
 echo "== prefs parser (T15)"
-if gcc -Wall -Wextra -Isrc -o build/test_prefs tests/test_prefs.c src/prefs.c src/sched.c && build/test_prefs examples/OasisSync.prefs; then :; else rc=1; fi
+if gcc -Wall -Wextra -Isrc -o build/test_prefs tests/test_prefs.c src/prefs.c src/sched.c src/snapname.c && build/test_prefs examples/OasisSync.prefs; then :; else rc=1; fi
+echo "== snapshot names, dating, command line (T22 host part)"
+if gcc -Wall -Wextra -Isrc -o build/test_snap tests/test_snap.c src/snapname.c && build/test_snap; then :; else rc=1; fi
 echo "== IPC validation and schedule (T16, T18)"
 if gcc -Wall -Wextra -Isrc -o build/test_proto tests/test_proto.c src/proto.c src/sched.c && build/test_proto; then :; else rc=1; fi
 echo "== no allocation per file"

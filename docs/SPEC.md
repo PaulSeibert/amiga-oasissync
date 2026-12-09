@@ -1,6 +1,6 @@
 # OasisSync: SPEC
 
-Status: **specified, not yet implemented.** Written 8.12.2026. This is the contract: code,
+Status: **specification 0.3; engine, errors, abort, DRY and prune implemented (M0-M2), daemon not yet.** Written 8.12.2026. This is the contract: code,
 tests and the Aminet readme follow it. If an approach has to diverge, stop and ask Paul first,
 and change this file in the same commit (add a line to the version history at the end).
 
@@ -50,13 +50,15 @@ One program, `OasisSync`, in four roles:
 | `OasisSync NOW [job]` | Ask the running daemon to run a job now. If no daemon is running, run it once in the foreground and exit. |
 | `OasisSync DRY [job]` | Report what a run *would* copy, replace, skip and prune; change nothing. Works with or without a daemon. |
 | `OasisSync STATUS` / `PAUSE` / `RESUME` / `ABORT` / `RELOAD` / `STOP` | Control the daemon through its port. `STOP` finishes the file in progress, removes the port and exits. |
-| `OasisSync RUN <source> <target> [DRY] [PRUNE]` | One-shot, ad-hoc mirror of one drawer into another, in the foreground, without prefs, daemon or port: defaults for everything (buffer 32 KB, `TOLERANCE` 2 s, `BACKUP` on, no `EXCLUDE`). It runs the same engine as a job, so it is also the test command of the boot-disk tests (section 11). `DRY` reports and changes nothing; `PRUNE` is the job keyword of section 4.6. Exit codes as below. |
+| `OasisSync RUN <source> <target> [DRY] [PRUNE [MAXPRUNE n]]` | One-shot, ad-hoc mirror of one drawer into another, in the foreground, without prefs, daemon or port: defaults for everything (buffer 32 KB, `TOLERANCE` 2 s, `BACKUP` on, no `EXCLUDE`). It runs the same engine as a job, so it is also the test command of the boot-disk tests (section 11). `DRY` reports and changes nothing; `PRUNE` and `MAXPRUNE n` (percent, 0-100, default 10) are the job keywords of section 4.6. A test-only keyword `ABORTAFTER n` raises CTRL-C after the n-th buffer block, so the abort test (T09) is repeatable without a keyboard; it is not for daily use. Exit codes as below. |
 
 Second `START`: finds the port with `FindPort`, prints "already running", exits 0.
 From Workbench the icon starts the daemon (tool types `PREFS=` and `PRIORITY=` supported). The
 daemon opens no window in 1.0.
 
-Exit codes: 0 ok, 5 warnings (files skipped), 10 error (a job failed), 20 fatal (bad prefs, no memory).
+Exit codes: 0 ok, 5 warnings (files skipped, a prune held back by the brake), 10 error (a job failed: a disk full or
+write-protected, a volume missing so the job was skipped, CTRL-C), 20 fatal (bad prefs, no memory, a source that is not
+a drawer).
 
 ## 4. Sync rules (the safety core)
 
@@ -80,8 +82,12 @@ For each job `SOURCE` -> `TARGET`, walking the source tree depth first:
    `name.bak` instead of deleted; skipped (logged) if the name would exceed 30 characters.
 6. **Never delete by default.** Prune (removing target files that no longer exist on the source)
    happens only for a job with the `PRUNE` keyword, only after the copy phase finished without
-   error, and is limited by a safety brake `MAXPRUNE` (default 10 percent of the target's files;
-   over that the prune is skipped and logged). `DRY` always shows what a prune would remove.
+   error (conflicts and skipped names are not errors; an error or an abort is), and is limited by a
+   safety brake `MAXPRUNE` (default 10 percent of the target's files: candidates * 100 <= MAXPRUNE *
+   files, so exactly the limit is allowed; over that the prune is skipped, logged and exits 5).
+   Drawers that exist only on the target go with their files and do not count. A `name.bak` is never
+   pruned (it is the backup of section 4.5) and a drawer that holds one stays. `DRY` always shows
+   what a prune would remove, and gives the same answer, brake included, as the real run.
 7. **Names and volumes.** Names longer than 30 characters, or containing characters the target
    handler rejects (`ERROR_INVALID_COMPONENT_NAME`), are skipped and logged; they never abort a
    job. Before each job the target and source volumes are probed with `Lock`; a missing volume
@@ -103,7 +109,7 @@ checked against `dos/dos.h` of the build toolchain by a test (section 11).
 | Condition | `IoErr` | Action |
 |---|---|---|
 | Disk full | `ERROR_DISK_FULL` | Delete temp, stop the job, log, retry next wake |
-| Target write-protected | `ERROR_DISK_WRITE_PROTECTED` / `ERROR_WRITE_PROTECTED` | Skip file (or job if volume level), log, warn once |
+| Target write-protected | `ERROR_DISK_WRITE_PROTECTED` (volume) / `ERROR_WRITE_PROTECTED` (a file) | Volume: stop the job, log, warn once. File: skip it, log |
 | Volume missing / not mounted | `ERROR_DEVICE_NOT_MOUNTED`, `ERROR_NO_DISK` | Skip job, retry next wake |
 | Not a DOS disk / not validated | `ERROR_NOT_A_DOS_DISK`, `ERROR_DISK_NOT_VALIDATED` | Skip job, log (never write to an unvalidated volume) |
 | File in use | `ERROR_OBJECT_IN_USE` | Skip file, retry next run |
@@ -187,8 +193,11 @@ here and tracked outside the OasisSync 1.0 gate:
   a separate free download).
 - Oasis sends an `OSyncMsg` with its own reply port and waits; never blocks without a reply timeout
   (500 ms `timer.device` guard, then "OasisSync not responding").
-- Shared code: OasisSync copies `dos13.c` and `match.c` from Oasis (same author). A test compares
-  the shared files' checksums so drift is noticed.
+- Shared code: OasisSync copies `dos13.c` and `match.c` (and `util.c`, which they need) from Oasis (same
+  author). The files stay unchanged except for one documented patch to `dos13.c`
+  (`docs/OASIS-PATCH.md`: `dos_packet`/`dos_setdate` use a static packet instead of allocating per call).
+  A test compares the shared files' checksums, and `dos13.c` with Oasis's file plus that patch, so drift
+  is noticed.
 
 ## 8. Memory
 
@@ -199,7 +208,10 @@ here and tracked outside the OasisSync 1.0 gate:
 - **Budget (target, to be measured after M1):** resident total < 64 KB with the default buffer;
   code < 20 KB. The "< 15 KB" figure in the first draft counted neither the copy buffer nor the
   stack and is dropped.
-- Memory check: a second full run must end with `AvailMem(MEMF_ANY)` unchanged (Oasis's test pattern).
+- Memory check: a second full run must end with `AvailMem(MEMF_ANY)` unchanged (Oasis's test pattern),
+  measured after one warm-up round and with RAM: as the target (see `docs/DEVELOPMENT.md`, T19: the
+  host-folder file system of the emulator changes AvailMem by +-24 bytes by itself).
+  A counted run (T19a) proves the allocation rule: one `AllocMem` for the whole run.
 - 1.3 CLI stacks are 4 KB: the walker is iterative; no recursion, no large locals.
 
 ## 9. Preferences and log
@@ -303,10 +315,10 @@ Aminet: `util/dir/oasissync.lha` (the existing Oasis is `util/dir/oasisfm.lha`).
 
 ## Appendix A: OS calls the 1.0 design uses (all must be V33)
 
-exec: `AllocMem`, `FreeMem`, `AvailMem`, `Wait`, `Signal`, `AllocSignal`, `FreeSignal`, `FindPort`,
+exec: `AllocMem`, `FreeMem`, `AvailMem`, `CopyMem`, `RawDoFmt`, `SetSignal`, `Wait`, `Signal`, `AllocSignal`, `FreeSignal`, `FindPort`,
 `AddPort`, `RemPort`, `PutMsg`, `GetMsg`, `ReplyMsg`, `WaitPort`, `OpenDevice`, `CloseDevice`,
 `SendIO`, `WaitIO`, `AbortIO`, `Forbid`, `Permit`, `FindTask`, `SetTaskPri`.
-dos: `Lock`, `UnLock`, `Examine`, `ExNext`, `Open`, `Close`, `Read`, `Write`, `Rename`,
+dos: `Lock`, `UnLock`, `Examine`, `ExNext`, `Info`, `Output`, `Open`, `Close`, `Read`, `Write`, `Rename`,
 `DeleteFile`, `CreateDir`, `SetProtection`, `SetComment`, `DateStamp`, `IoErr`, `Execute`,
 `DeviceProc`/packet `ACTION_SET_DATE`, `ParentDir`.
 icon: `GetDiskObject`, `FreeDiskObject` (tool types). amiga.lib: `CreatePort`, `DeletePort`,
@@ -330,3 +342,4 @@ icon: `GetDiskObject`, `FreeDiskObject` (tool types). amiga.lib: `CreatePort`, `
 |---|---|---|
 | 0.1 | 8.12.2026 | First specification |
 | 0.2 | 8.12.2026 | Section 3: one-shot `OasisSync RUN <source> <target> [DRY] [PRUNE]` (test and ad-hoc command, no prefs or daemon), added at the request of the author for the M1 boot-disk tests |
+| 0.3 | 9.12.2026 | Section 3: `RUN` accepts `MAXPRUNE n` and the test-only `ABORTAFTER n`; exit codes spelled out (disk full, missing volume, CTRL-C = 10; a prune held back = 5). Section 4.6: prune only after a copy phase without error, `.bak` files are never pruned, DRY equals the real run. Error table: a write-protected *volume* stops the job. Section 7: shared files unchanged except the documented `dos13.c` patch. Section 8: T19 measured after a warm-up round. Appendix A: `CopyMem`, `RawDoFmt`, `SetSignal`, `Info`, `Output` (all V33, in use since M1) listed. |

@@ -79,7 +79,15 @@ before the code existed.
 | T05 icons | green | green | 9.12.2026 | red on the stub |
 | T06 names | green | green | 9.12.2026 | red on the stub |
 | T10 crash recovery | green | green | 9.12.2026 | red on the stub (66 failed checks in all) |
-| T19 AvailMem | round 2 = 3 | round 2 = 3 | 9.12.2026 | round 1 to 2: 24 bytes, see M2 |
+| T07 write-protected target | green (read-only volume ROV:) | green | 9.12.2026 | red on the M1 engine (error 214 was a per-file skip); the OS error is provoked with a `ro` host volume, see M2 notes |
+| T08 disk full | green | green | 9.12.2026 | red on the M1 engine (no stop); real 880 KB floppy image, 3 of 5 files fit |
+| T09 interrupted copy | green | green | 9.12.2026 | red: `ABORTAFTER` unknown; between blocks (b) and at the first block of a file (a) |
+| T11 prune off by default | green | green | 9.12.2026 | red: exit code 5 and prune lines absent |
+| T12 prune and brake | green | green | 9.12.2026 | red: PRUNE refused; 12a-e: removal, brake 10 %, limit 20 %, limit 0, abort then no prune |
+| T13 DRY equals the real run | green | green | 9.12.2026 | red; Amiga-side dump identical before and after DRY, same counts and prune verdict |
+| T14 missing volume | green | green | 9.12.2026 | red: no probe; Ghost: and empty DF2:, no requester (pr_WindowPtr -1) |
+| T19 AvailMem | round 2 = 3 | round 2 = 3 | 9.12.2026 | the 24 bytes are first use of the handler, see T19 below; T19a: one AllocMem per run |
+| patch to the shared dos13.c | green (host + count build) | n/a | 9.12.2026 | red: the host check and the AllocMem count (3 per file) |
 | T21 error constants | green (host) | n/a | 8.12.2026 | red: no error table yet |
 | decision function | green (host) | n/a | 8.12.2026 | red: `decide.c` did not exist |
 | shared files, banned calls | green (host) | n/a | 8.12.2026 | red: files not yet copied |
@@ -125,18 +133,74 @@ folder and RAM: are not a floppy.
 - **Drawer dates.** A target drawer that was written to gets the source drawer's date after its
   contents are done (so a second run changes no date; T02 checks the dump). Errors setting a drawer
   date are ignored (volume roots).
-- **Per-file transient allocation.** The shared `dos_setdate`/`dos_packet` (copied unchanged from
-  Oasis) call `AllocMem` for a packet, port and name buffer on every call and free them again. SPEC 8
-  says nothing is allocated per file; the engine itself allocates nothing per file, the transient
-  blocks are 400 bytes and do not change the peak. Replacing them needs a change in Oasis's shared
-  file: left for the author to decide.
+- **Per-file transient allocation (resolved in M2).** Oasis's `dos_setdate`/`dos_packet` called
+  `AllocMem` for a packet, port and name buffer on every call (about 3 allocations of 400 bytes in
+  all, per file). OasisSync's copy of `dos13.c` is patched to use one static packet, port and name
+  buffer (single task, no re-entry): `docs/OASIS-PATCH.md` has the exact diff for Oasis 1.1, the file
+  header says so, and `tests/check-shared.sh` expects Oasis b787858 plus that patch. The Oasis repo
+  was not touched. T19a (count build, `-DOSYNC_COUNT_ALLOC`) counts the `AllocMem` calls of a whole
+  28-file run: 1 (the work area).
 - **Calls used that Appendix A does not list** (all V33, proven on 1.3 by Oasis; to be added to the
   SPEC at its next bump): `Output`, `RawDoFmt`, `CopyMem`, `Info` (only in unused `dos13.c` code).
   CTRL-C is read from `tc_SigRecvd` instead of calling `SetSignal`/`CheckSignal`. `tests/check-banned.sh`
   scans `src/` for every V36+ name of SPEC 5 (and more: `AddPart`, `NameFromLock`, ...).
-- DRY is implemented (counts and `WOULD` lines, nothing changed, missing target drawers are treated
-  as empty); PRUNE is refused with exit 20 until M2. CTRL-C abort, disk-full stop and the error
-  classes are in the code but are M2's tests (T07-T09): not claimed as proven.
+- DRY, PRUNE, CTRL-C abort, disk-full stop and the error classes are now proven by T07-T09 and T11-T14
+  (M2 section below).
+
+## M2 status (9.12.2026): errors, abort, DRY, prune
+
+Green on WinUAE KS1.3 and KS3.1, three rounds each, with `./testsync.sh ks13|ks31` (whole suite,
+about 660 checks per Kickstart). Host tests: prune brake (18 cases), error mapping (12), no allocation
+in the shared file, shared-file check, banned calls.
+
+### T19: the 24 bytes (conclusion)
+
+Bisection (`./testsync.sh ks13|ks31 --suite t19`, `AvailMem` after every stage and command of the M1
+sequence, `tools/checkt19.py`): the same sequence in round 1 and round 2.
+Round 1 loses memory at: the first `Delete` of a file on the host-folder volume (24 bytes, an AmigaOS
+command, not ours), the first `OasisSync RUN` (48 bytes: one handler lock or file-handle structure
+per drawer touched first); every later stage, and every stage of round 2, loses 0. The numbers are
+identical on KS1.3 and KS3.1 for those stages (only the one-off `ram-touched` jump differs). A leak in
+OasisSync would repeat per run or per file and grow in round 2; it does not, and T19a proves the engine
+allocates exactly once. Conclusion: first use of the handler, owned by the OS, deterministic. Decision:
+the baseline is taken after a documented warm-up round (SPEC 8, as the M1 test already did).
+The RAM-only (no host folder) confirmation of the bisection was not run; the claim "handler" rests on
+the stage attribution above, not on removing the handler.
+On KS3.1 the bisection also shows 512 bytes lost at an OS `Delete` in round 2 (a file-system buffer), and one of two full KS3.1 runs had round 2 = 512 bytes above rounds 1 and 3 (up, then down: a cache, not a leak); the second full run was exactly equal in all three rounds. So the T19 check can show a one-off 512-byte step on KS3.1 that is not ours; it does not grow per round or per run.
+
+### Decisions made in M2
+
+- **Write-protected volume (214) stops the job** (`ES_STOPJOB`), `ERROR_WRITE_PROTECTED` (223, a file)
+  skips the file. T07 provokes it with a read-only host volume (`ROV:`, `filesystem2=ro`); the
+  emulator returns 214 (volume level) on both Kickstarts, so the stop path is the one proven. Not provoked: a real
+  write-protected floppy (the emulator cannot flip the tab during a run); the mapping is covered by
+  the host test `tests/test_errmap.c`.
+- **Missing volume (T14).** Source and target are locked first with the requester switched off
+  (`pr_WindowPtr` = -1). A failed lock gives `ERROR`, `SKIPJOB`, exit 10 and nothing is walked.
+  Tested with `Ghost:` (unknown device) and `DF2:` (no disk). Not provoked: the "Please insert volume"
+  requester for a volume that is known but ejected; it would be suppressed the same way, but no run
+  proves it.
+- **Prune** runs only after a copy phase with no error, no abort and no stop. Candidates are target
+  files with no source counterpart; their drawers go too. The brake counts files only:
+  candidates * 100 <= MAXPRUNE * files in the target (so exactly the limit is allowed; limit 0 allows
+  none). Held back: `Prune candidates ... SKIPPED`, nothing removed, exit 5. `.bak` files are never
+  candidates. The DRY denominator is the existing target files plus the files the real run would add,
+  so DRY and the real run give the same verdict (T13 compares them).
+- **Abort (T09).** CTRL-C is tested between files and between buffer blocks; the temp file is closed
+  and deleted, `ABORTED name`, exit 10, then the retry copies the rest. `ABORTAFTER n` raises the
+  break itself after n blocks and is cleared at the end of the run. The between-files check is not
+  separately provoked (the break always lands inside a block); it is the same flag test.
+- **Exit code 5** now also means a prune held back; T11-T13 expect 5 where two names are too long.
+- **SPEC 0.3** carries all of the above.
+
+### Footprint after M2
+
+| What | M1 | M2 |
+|---|---|---|
+| Executable | 14,804 bytes | 19,092 bytes (target < 20 KB): prune, probe, abort, usage text |
+| Work area | 42,372 | 42,500 (frames grew by the prune fields) |
+| Peak memory (low-water line) | 42,712 | 42,648 (KS1.3 T11 run) |
+| Static buffers in the shared file | none (400 bytes transient per call) | about 370 bytes BSS |
 
 ### Test layout
 

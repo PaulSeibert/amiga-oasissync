@@ -9,7 +9,9 @@
 #   --suite perf   throughput: OasisSync RUN against Oasis's own COPY (tools/checkperf.py)
 #   --suite t19    the AvailMem bisection of T19 (tools/checkt19.py): one stage at a time, two rounds
 #   --suite t19full  the full M1 sequence with an AvailMem dump after every single command
-#   --suite full   T01 T02 T03 T05 T06 T10, three rounds (rounds 2 and 3 = the AvailMem leak check)  [default]
+#   --suite full   T01-T06 T10 and the M2 tests T07 T08 T09 T11-T14 T19a, three rounds (rounds 2 and 3 = the
+#                  AvailMem leak check)  [default]
+#   --suite m2     only the M2 tests (T07 T08 T09 T11 T12 T13 T14 T19a), three rounds
 #   --no-run       build disk, fixture and presets, but do not start the emulator
 #
 # Results (text only, not tracked: tests/results/ is ignored) go to tests/results/KICK[-m0]/. Exit status 1 when a check fails.
@@ -38,7 +40,8 @@ OASIS_BIN=${OASIS_BIN:-$HOME/amiga-sw/oasis/build/oasis}
 LOCK=${EMU_LOCK:?set EMU_LOCK to the shared emulator lock file (one emulator job at a time, always under flock)}
 case "$SUITE" in
   m0)   TESTS=t01; ROUNDS=1; TAG=$KICK-m0 ;;
-  full) TESTS=t01,t02,t03,t05,t06,t10; ROUNDS=1,2,3; TAG=$KICK ;;
+  full) TESTS=t01,t02,t03,t05,t06,t10,t07,t08,t09,t11,t12a,t12b,t12c,t12d,t12e,t13a,t13b,t14,t19a; ROUNDS=1,2,3; TAG=$KICK ;;
+  m2)   TESTS=t07,t08,t09,t11,t12a,t12b,t12c,t12d,t12e,t13a,t13b,t14,t19a; ROUNDS=1,2,3; TAG=$KICK-m2 ;;
   perf) TESTS=; ROUNDS=1; TAG=$KICK-perf ;;
   t19)  TESTS=; ROUNDS=1,2; TAG=$KICK-t19 ;;
   t19full) TESTS=t01,t02,t03,t05,t06,t10; ROUNDS=1,2,3; TAG=$KICK-t19full ;;
@@ -68,21 +71,29 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" -v "$(dirname "$WB13_ADF")
   xdftool \"\$wb\" read l/Ram-Handler build/c/Ram-Handler
   rm -f build/os-test.adf
   xdftool build/os-test.adf format OasisSyncTest ofs + boot install \
-    + write build/oasissync oasissync + write build/oasis-ref oasis + write build/ticks ticks \
+    + write build/oasissync oasissync + write build/oasissync-count oasissync-count + write build/oasis-ref oasis + write build/ticks ticks \
     + makedir c + write build/c/FailAt c/FailAt + write build/c/Echo c/Echo \
     + write build/c/FileNote c/FileNote + write build/c/Protect c/Protect \
     + write build/c/Rename c/Rename + write build/c/Delete c/Delete \
     + makedir l + write build/c/Ram-Handler l/Ram-Handler \
-    + makedir s + write build/startup-sequence s/startup-sequence >/dev/null"
+    + makedir s + write build/startup-sequence s/startup-sequence >/dev/null
+  rm -f build/os-full.adf
+  xdftool build/os-full.adf format OasisFull ofs >/dev/null"
 
 mkdir -p "$PLAY"
 cp build/os-test.adf "$PLAY/os-test.adf"
+cp build/os-full.adf "$PLAY/os-full.adf"       # DF1: a small floppy for T08 (disk full)
 cp tools/emu-run.ps1 "$PLAY/emu-run.ps1"
 for k in ks13 ks31; do
   sed -e 's#^floppy0=.*#floppy0=J:\\amiga\\play\\oasissync\\os-test.adf#' \
       -e 's#^sound_output=.*#sound_output=none#' \
       -e "s#^; oasis test.*#; OasisSync test ($k)#" \
+      -e 's#^nr_floppies=.*#nr_floppies=3#' \
       "/mnt/j/amiga/presets/oasis-$k.uae" > "$PLAY/os-$k.uae"
+  # T07: a read-only directory volume ROV:; T08: DF1 = the small floppy; T14: DF2 = a drive with no disk
+  printf '%s\n' 'floppy1=J:\amiga\play\oasissync\os-full.adf' 'floppy1type=0' 'floppy2type=0' \
+    'filesystem2=ro,DH1:ROV:J:\amiga\share\os\ro,-128' 'uaehf1=dir,ro,DH1:ROV:J:\amiga\share\os\ro,-128' \
+    >> "$PLAY/os-$k.uae"
 done
 [ $RUN = 1 ] || { echo "ready: $PLAY/os-$KICK.uae"; exit 0; }
 

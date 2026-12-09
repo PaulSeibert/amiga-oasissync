@@ -49,6 +49,9 @@ static int stop;                 /* the whole run stops: disk full, volume gone,
 static int dstroot;              /* length of the target root path, for names in messages */
 static char sp[PATHMAX], dp[PATHMAX], tmp[PATHMAX], old[PATHMAX], bak[PATHMAX];
 static char line[PATHMAX + 96];
+#ifdef OSYNC_COUNT_ALLOC
+ULONG os_nalloc;                 /* test build only: AllocMem calls of this program (tools/countalloc.h) */
+#endif
 
 /* ---- output ------------------------------------------------------------------------------ */
 
@@ -556,6 +559,10 @@ out:
         fmt(line, "Elapsed %ld ticks, buffer %ld, work area %ld, memory low-water %ld\n", S->ticks, S->bufsize,
             S->workarea, S->memdrop);
         say(line);
+#ifdef OSYNC_COUNT_ALLOC
+        fmt(line, "Allocs %ld\n", os_nalloc);
+        say(line);
+#endif
         fmt(line, "Result %ld\n", rc);
         say(line);
     }

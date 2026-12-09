@@ -1,6 +1,7 @@
 #!/bin/bash
 # Build OasisSync (AmigaOS 1.3+, 68000) into build/:
 #   build/oasissync        the program          build/oasissync.info   its Workbench icon
+#   build/oasissync-count  the same program with an AllocMem counter (test T19a only, never shipped)
 #   build/ticks            test helper (prints the DateStamp; used to time runs on the test disk)
 # Needs Docker (amigadev/crosstools:m68k-amigaos: bebbo GCC + xdftool) and Python 3.
 set -euo pipefail
@@ -12,5 +13,8 @@ docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/src" -w /src \
   m68k-amigaos-gcc -mcrt=nix13 -m68000 -Os -Wall -Wextra -Wno-unused-parameter -s -Isrc \
     -ffunction-sections -fdata-sections -Wl,--gc-sections \
     ${OSYNC_CFLAGS:-} -o build/oasissync src/*.c
-  m68k-amigaos-gcc -mcrt=nix13 -m68000 -Os -Wall -s -o build/ticks tools/ticks.c'
-ls -l build/oasissync build/ticks
+  m68k-amigaos-gcc -mcrt=nix13 -m68000 -Os -Wall -s -o build/ticks tools/ticks.c
+  m68k-amigaos-gcc -mcrt=nix13 -m68000 -Os -Wall -Wextra -Wno-unused-parameter -s -Isrc \
+    -ffunction-sections -fdata-sections -Wl,--gc-sections \
+    -DOSYNC_COUNT_ALLOC -include tools/countalloc.h -o build/oasissync-count src/*.c'
+ls -l build/oasissync build/oasissync-count build/ticks

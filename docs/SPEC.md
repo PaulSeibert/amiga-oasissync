@@ -1,11 +1,11 @@
 # OasisSync: SPEC
 
-Status: **specification 0.5; engine, errors, abort, DRY, prune (M0-M2) and the daemon with its prefs, log, command port, ABOUT and PALMS (M3) implemented.** Written 8.12.2026. This is the contract: code,
+Status: **specification 0.6; engine, errors, abort, DRY, prune (M0-M2), the daemon with its prefs, log, command port, ABOUT and PALMS (M3), the LhA snapshot, the icons, start-up errors in the log and the release package (M4) implemented.** Written 8.12.2026. This is the contract: code,
 tests and the Aminet readme follow it. If an approach has to diverge, stop and ask Paul first,
 and change this file in the same commit (add a line to the version history at the end).
 
 Every number below is labelled **measured** (tool, date), **derived** (from a named source) or
-**target** (to be measured before it counts). Nothing here is measured yet: there is no code.
+**target** (to be measured before it counts). Measured numbers are in section 8 and `docs/DEVELOPMENT.md`.
 
 ## 1. Pitch and scope fence
 
@@ -58,7 +58,14 @@ One program, `OasisSync`, in four roles:
 
 Second `START`: finds the port with `FindPort`, prints "already running", exits 0.
 From Workbench the icon starts the daemon (tool types `PREFS=` and `PRIORITY=` supported; the icon's stack
-is 8192). The daemon opens no window in 1.0. The program's own start-up code receives and replies to
+is 8192; the shipped icon says `PREFS=S:OasisSync.prefs` and `PRIORITY=-5`). The daemon opens no window in 1.0.
+**A fatal start-up error has no console to be printed on when the program was started from Workbench**
+(`Output()` is 0): the line then goes to the log file named by the prefs (`LOG`), or to `RAM:OasisSync.log` when no prefs
+file could be read, together with the prefs problems found so far, so a failed double-click always leaves a reason to read
+(T25). With a console (CLI start) it is printed as before and the log is not used for it. For Workbench 2.0 and later the
+archive also carries `WBStartup/OasisSync.info`, an icon for `SYS:WBStartup` (tool types `PREFS=`, `PRIORITY=` and
+`DONOTWAIT`, which keeps Workbench from waiting for a program that never ends); on 1.3 there is no WBStartup drawer:
+`Run >NIL: <NIL: OasisSync START` in the startup-sequence does the same. The program's own start-up code receives and replies to
 the `WBStartup` message (it replies when the daemon ends, as Workbench expects).
 
 Exit codes: 0 ok, 5 warnings (files skipped, a prune held back by the brake), 10 error (a job failed: a disk full or
@@ -243,22 +250,51 @@ LOG "RAM:OasisSync.log"
 BUFFER 32
 TOLERANCE 2
 PRIORITY -5
-SNAPSHOT "DH0:Backups/work.lha"        ; optional, see section 10
+SNAPSHOT "DH0:Backups/work.lha"        ; optional, belongs to the JOB above it, see section 10
+LHA "DH0:C/LhA"                        ; optional: where the user's LhA is (default C:LhA)
 ```
 
-`EVERY n` is minutes (0 or absent = only on request). `EXCLUDE` lines apply to the job above
-them. Unknown keywords are reported with the line number and ignored. Log lines are one per event
+`EVERY n` is minutes (0 or absent = only on request). `EXCLUDE` and `SNAPSHOT` lines apply to the job above
+them (a `SNAPSHOT` with no valid `JOB` above it, a second one for the same job, a relative path, a name that does not end
+in `.lha` and an archive inside the job's `TARGET` are reported with their line number and ignored). Unknown keywords are reported with the line number and ignored. Log lines are one per event
 (`COPY`, `REPLACE`, `SKIP`, `CONFLICT`, `PRUNE`, `ERROR n`), time-stamped, appended, and capped at
 64 KB (oldest half dropped).
 
 ## 10. Archive snapshot (optional)
 
-`SNAPSHOT "archive.lha"` after a successful run: build `LHAPACK`-style command line
-(`lha -r a archive target`) with the user's installed LhA, exactly as Oasis's `LHAPACK` does,
-via `Execute` (needs `C:Run`, 255-character limit). LhA itself is shareware and is never bundled.
-If LhA is not found the snapshot is skipped with a log line. A native lh0/lh5 writer is a documented
-stretch goal for 1.1+ (an LH5 compressor needs a dictionary and hash tables: tens of KB, so it
-does not fit the RAM budget of 1.0).
+`SNAPSHOT "DH0:Backups/work.lha" [DATED]` under a `JOB` packs that job's **TARGET** with the user's own LhA after a
+successful run (result 0 or 5, not DRY, no abort). LhA is shareware and is never bundled; there is no compression of our
+own (a native lh0/lh5 writer is a documented stretch goal for 1.1+: an LH5 compressor needs a dictionary and hash tables,
+tens of KB, which does not fit the RAM budget). `LHA "path"` names the program (default `C:LhA`, as in Oasis).
+
+- **Command.** `Execute()` of a two-line script `<lha> -r a "<temp archive>" #?` / `Echo >"<marker>" ok`, run as
+  `Execute "<script>"` with the target drawer as the current drawer and output to `NIL:` (needs `C:Execute` and `C:Run`,
+  both on every Workbench disk; 255-character limit on the LhA line, checked). `Execute()` itself never reports the
+  program's return code, so the script is the success test: LhA ending at 10 or worse aborts it (FAILAT 10), the marker
+  is not written and the half archive is thrown away (found by the stand-in LhA that exits 20 after a partial file). The archive therefore
+  holds paths relative to the target. The archive path must have a volume name and end in `.lha` (the leaf is at most 30
+  characters).
+- **Names.** Fixed: the path as written. `DATED`: `-YYYYMMDD-HHMM` before the `.lha` (`work-20261209-1430.lha`; the leaf
+  must still fit 30 characters, so a base of up to 12 for `DATED`), one archive a minute at most (an existing name is
+  skipped, logged).
+- **When.** After a run that changed something (copied, replaced or pruned a file), or, for a fixed name, when the
+  archive does not exist yet. A run that changed nothing logs `SNAPSHOT skipped` and leaves the last archive alone. **Old
+  dated archives are never deleted** (the program deletes nothing it was not told to; keep-last-N rotation is not part of
+  1.0; the user prunes the drawer).
+- **Never a partial archive.** LhA writes `~osyncsn.lha` in the archive's drawer; only after LhA returned, made a non-empty
+  file and no STOP or ABORT arrived meanwhile is it renamed into place. A fixed name is replaced as in 4.4 (old to
+  `~osyncsn.old`, new in, old deleted; a failed rename puts the old one back). A failed or abandoned snapshot leaves the
+  earlier archive untouched and no temporary file. Leftovers of a crash are deleted at the next snapshot.
+- **Never touches the source.** Only the target is read (by LhA). The archive's drawer must exist and must not be the target
+  or below it (text check when the prefs are read, lock comparison up the parent chain at run time, so an assign or a `//`
+  path cannot hide it): otherwise the snapshot fails with a log line, because LhA would pack its own output.
+- **Fails cleanly.** LhA not found (`Lock` on the program): `SNAPSHOT SKIPPED: LhA not found (path)`, result 5, the mirror
+  stands. LhA failed or made nothing: `SNAPSHOT FAILED`, result 10 in the status (the schedule is not retried for it:
+  the next run decides again). The status result is the worse of the run and the snapshot.
+- **STOP, ABORT and CTRL-C during LhA.** The daemon is inside `Execute()` while LhA runs, so commands wait for it (a
+  `STATUS` during a long snapshot is answered when LhA ends); LhA is not interrupted. When it returns and a STOP or ABORT
+  is waiting, the new archive is thrown away (`SNAPSHOT ABANDONED`) and the command is answered. Known limit of 1.0.
+- The foreground `NOW` (no daemon) makes the snapshot too; `DRY` never does.
 
 ## 11. Tests (TDD: each goes red before its code exists)
 
@@ -291,14 +327,17 @@ from the user's WB1.3 ADF at test time, never committed.
 | T20 WB and CLI start | no Guru from either path (`WBStartMsg` handled) |
 | T21 error constants | `ERROR_*` values in our table equal `dos/dos.h` |
 | T22 Oasis menu hook | (Oasis 1.1) menu item sends a message and shows the status |
+| T23 snapshot | `--suite snap`: a stand-in LhA (`tools/fakelha.c`, never LhA itself) is called as `-r a <temp> #?` inside the target; fixed name made, skipped when nothing changed, replaced without leftovers; dated name (today's date, one per change a minute apart); LhA missing (log, result 5, mirror stands); LhA fails with half an archive (result 10, old archive byte-identical); STOP while LhA runs (abandoned, old archive intact, STOP answered); default `C:LhA`; foreground `NOW`; `DRY` makes none; archive inside the target refused (text and `//`); source untouched; `AvailMem` equal after round 2 and 3 |
+| T24 icons, Workbench double-click | the archive's icons display on Workbench 1.3 and 3.1 (screenshots); `tools/wbdemo.sh`: on a scratch copy of the user's own Workbench disk (never in the repo) the disk, the drawer and the tool are opened by double-clicks fed through `input.device`, and the daemon that starts logs `START` |
+| T25 start-up errors without a console | a Workbench start (`tools/wbstart`) with a missing prefs file leaves "cannot open the prefs file" in `RAM:OasisSync.log`; with a prefs file that has no valid `JOB` the prefs problems and the reason are in the file's `LOG`, once each |
 
-Host tests: `tests/test_decide.c` compiles the pure decision function (size/date compare,
+Host tests: `tests/test_snap.c` (archive names, dating over 122 years, temporary names, inside-the-target, the command line and its 255-character limit) and the SNAPSHOT/LHA cases of `tests/test_prefs.c`. `tests/test_decide.c` compiles the pure decision function (size/date compare,
 tolerance, conflict rule) on the PC with table-driven cases, written first and red. Host stubs must
 never be more permissive than the real filesystem (a lenient stub is worse than none).
 
 ## 12. Production
 
-Milestones (no calendar dates; each merges to `main` within 1-2 days after the gates). M0-M3 are done.
+Milestones (no calendar dates; each merges to `main` within 1-2 days after the gates). M0-M4 are done.
 
 | M | Content | Gate |
 |---|---|---|
@@ -306,7 +345,7 @@ Milestones (no calendar dates; each merges to `main` within 1-2 days after the g
 | M1 | Walker + decision + safe copy/replace (T01-T06, T10) | tests green on KS1.3 + 3.1; footprint measured |
 | M2 | Errors, abort, DRY, prune (T07-T09, T11-T14) | green; memory test T19 |
 | M3 | Daemon: port, timer, prefs, log, WB/CLI start (T15-T18, T20) | green; idle proof T18 |
-| M4 | Snapshot via LhA, icons, README, `.readme`, release.sh | gates + Aminet checks; `ABOUT` and `PALMS` (credits, easter egg) |
+| M4 | Snapshot via LhA, icons, start-up errors in the log, README, `.readme`, `release.sh`, screenshot | gates + Aminet checks (`tests/check-release.sh`); `ABOUT` and `PALMS` (credits, easter egg) |
 | M5 | Oasis 1.1 hook (T22) | Oasis gates |
 
 Acceptance for 1.0: all tests green on KS1.3 and KS3.1 presets; footprint and copy throughput
@@ -325,7 +364,11 @@ Work split: C, tests and docs are everyday work; hardware-critical work is not e
 assembly, no blitter); gates, goldens and packaging are mechanical chores; at most 2 emulator
 jobs at once (shared emulator lock).
 
-Aminet: `util/dir/oasissync.lha` (the existing Oasis is `util/dir/oasisfm.lha`).
+Aminet: `util/dir/oasissync.lha` with `oasissync.readme` (the existing Oasis is `util/dir/oasisfm.lha`). The archive holds
+`OasisSync.info`, `OasisSync/OasisSync` (+ icon), `OasisSync.readme` (+ icon), `OasisSync.prefs` (+ icon), `Screenshot.png`,
+`WBStartup.info` and `WBStartup/OasisSync.info`. `release.sh` refuses without `docs/media/Screenshot.png` and while the readme
+has a `@@` marker or the DRAFT line; `tests/check-release.sh` checks the readme, the version, the listing and the audit
+(no e-mail but the noreply, no tool name in files or history). The Uploader line stays a placeholder in the repo.
 
 ## Appendix A: OS calls the 1.0 design uses (all must be V33)
 
@@ -334,7 +377,8 @@ exec: `AllocMem`, `FreeMem`, `AvailMem`, `CopyMem`, `RawDoFmt`, `SetSignal`, `Wa
 `SendIO`, `WaitIO`, `AbortIO`, `Forbid`, `Permit`, `FindTask`, `SetTaskPri`, `OpenLibrary`, `CloseLibrary`
 (icon.library, opened at a Workbench start only; the program does not use libnix's auto-opened icon base,
 so a CLI start needs no icon.library).
-The tests (never shipped) also use `CreateProc`, `LoadSeg`, `Seek` (the log append is `MODE_OLDFILE` plus `Seek`
+`ParentDir` and `Execute` are used by the snapshot (M4); the log of a start-up error is a one-off `Open`/`Seek`/`Write`.
+The tests (never shipped) also use `input.device` `IND_WRITEEVENT` (the Workbench double-click test), `Delay`, `CreateProc`, `LoadSeg`, `Seek` (the log append is `MODE_OLDFILE` plus `Seek`
 to the end: 1.3 has no `MODE_READWRITE`; `Seek` returns the OLD position, used for file sizes), `CurrentDir`
 and `FindToolType`.
 dos: `Lock`, `UnLock`, `Examine`, `ExNext`, `Info`, `Output`, `Open`, `Close`, `Read`, `Write`, `Rename`,
@@ -364,3 +408,4 @@ icon: `GetDiskObject`, `FreeDiskObject` (tool types). amiga.lib: `CreatePort`, `
 | 0.3 | 9.12.2026 | Section 3: `RUN` accepts `MAXPRUNE n` and the test-only `ABORTAFTER n`; exit codes spelled out (disk full, missing volume, CTRL-C = 10; a prune held back = 5). Section 4.6: prune only after a copy phase without error, `.bak` files are never pruned, DRY equals the real run. Error table: a write-protected *volume* stops the job. Section 7: shared files unchanged except the documented `dos13.c` patch. Section 8: T19 measured after a warm-up round. Appendix A: `CopyMem`, `RawDoFmt`, `SetSignal`, `Info`, `Output` (all V33, in use since M1) listed. |
 | 0.4 | 8.12.2026 | Status/config window moved to 1.1; `ABOUT` and hidden `PALMS` added (credits, easter egg) |
 | 0.5 | 9.12.2026 | M3 implemented. Section 3: `START [PREFS] [PRIORITY]`, `NOW` with no name = every job, `STOP`/`ABORT` cut a run at the next block (4.9; the "finishes the file in progress" wording of 0.4 was wrong), exit codes (20 for a prefs file with no valid job, 5 for "not running"), `SNAPSHOT` reported as unsupported until M4, the first scheduled run comes `EVERY` minutes after the start. Section 6: results 2-4, status states, counters. Section 8: budget re-measured (executable 35.8 KB, idle resident 50.8 KB). Appendix A: `OpenLibrary`, `CloseLibrary`, `Seek` and the test-only calls. |
+| 0.6 | 9.12.2026 | M4 implemented. Section 3: start-up errors without a console go to the log file (T25), `WBStartup` icon and its tool types, icon tool types shipped. Section 9: `SNAPSHOT` belongs to the job above it (like `EXCLUDE`, a change from the 0.5 example where it looked global), `DATED` option, `LHA` keyword. Section 10 rewritten: the exact command, names, when, no partial archive, inside-the-target check, results 5 and 10, STOP during LhA is answered after it, old archives are never deleted (no keep-last-N in 1.0: the 0.5 text did not promise it). Section 11: T23-T25. Section 12: M4 done, release layout and checks. Appendix A: `ParentDir`, `Execute`, test-only `input.device`. Version 1.0. |

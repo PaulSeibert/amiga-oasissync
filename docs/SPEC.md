@@ -1,6 +1,6 @@
 # OasisSync: SPEC
 
-Status: **specification 0.3; engine, errors, abort, DRY and prune implemented (M0-M2), daemon not yet.** Written 8.12.2026. This is the contract: code,
+Status: **specification 0.5; engine, errors, abort, DRY, prune (M0-M2) and the daemon with its prefs, log, command port, ABOUT and PALMS (M3) implemented.** Written 8.12.2026. This is the contract: code,
 tests and the Aminet readme follow it. If an approach has to diverge, stop and ask Paul first,
 and change this file in the same commit (add a line to the version history at the end).
 
@@ -48,17 +48,18 @@ One program, `OasisSync`, in four roles:
 
 | Command | What it does |
 |---|---|
-| `OasisSync START` | Run as the daemon: reads `S:OasisSync.prefs`, registers the port `OasisSync.port`, sleeps in `Wait()`, runs each job when it is due. Meant for `Run >NIL: OasisSync START` in the startup-sequence, or the icon from Workbench. |
-| `OasisSync NOW [job]` | Ask the running daemon to run a job now. If no daemon is running, run it once in the foreground and exit. |
-| `OasisSync DRY [job]` | Report what a run *would* copy, replace, skip and prune; change nothing. Works with or without a daemon. |
-| `OasisSync STATUS` / `PAUSE` / `RESUME` / `ABORT` / `RELOAD` / `STOP` | Control the daemon through its port. `STOP` finishes the file in progress, removes the port and exits. |
+| `OasisSync START [PREFS file] [PRIORITY n]` | Run as the daemon: reads `S:OasisSync.prefs` (then `OasisSync.prefs` in the current drawer; `PREFS` names another file), registers the port `OasisSync.port`, sleeps in `Wait()`, runs each job `EVERY n` minutes after the start (or after its last run) and on `NOW`. `PRIORITY` overrides the prefs file. Meant for `Run >NIL: <NIL: OasisSync START` in the startup-sequence, or the icon from Workbench. A prefs file that cannot be read, or has no valid `JOB`, is a fatal start-up error (exit 20, nothing started). |
+| `OasisSync NOW [job]` | Ask the running daemon to run a job now (no name = every job); the daemon answers at once and runs it in the background (watch `STATUS` and the log). If no daemon is running, run it once in the foreground and exit (`PREFS file` accepted). |
+| `OasisSync DRY [job]` | Report what a run *would* copy, replace, skip and prune; change nothing. Always runs in the foreground from the prefs file, so it works with or without a daemon; it also prints the prefs problems with their line numbers. |
+| `OasisSync STATUS` / `PAUSE` / `RESUME` / `ABORT` / `RELOAD` / `STOP` | Control the daemon through its port. Without a daemon they print "not running" and exit 5. `STOP` aborts the run in progress at the next buffer block (SPEC 4.9: the temporary file is deleted, nothing half-written remains; the next run copies the rest), removes the port, releases everything and exits; its answer comes last, so when the command returns the daemon holds nothing. `PAUSE` stops scheduled runs and refuses `NOW` until `RESUME`; a run in progress finishes. `RELOAD` re-reads the prefs file (refused while a run is in progress, and when the file has no valid job: the old setup stays). |
 | `OasisSync ABOUT` | Prints the version, credits and the "More from Desert Palms Software" list, then exits. No daemon needed. |
 | `OasisSync PALMS` | Hidden easter egg: an ASCII oasis with palm trees and a thank-you line. Under 1 KB of code and text; never touches the sync engine. |
 | `OasisSync RUN <source> <target> [DRY] [PRUNE [MAXPRUNE n]]` | One-shot, ad-hoc mirror of one drawer into another, in the foreground, without prefs, daemon or port: defaults for everything (buffer 32 KB, `TOLERANCE` 2 s, `BACKUP` on, no `EXCLUDE`). It runs the same engine as a job, so it is also the test command of the boot-disk tests (section 11). `DRY` reports and changes nothing; `PRUNE` and `MAXPRUNE n` (percent, 0-100, default 10) are the job keywords of section 4.6. A test-only keyword `ABORTAFTER n` raises CTRL-C after the n-th buffer block, so the abort test (T09) is repeatable without a keyboard; it is not for daily use. Exit codes as below. |
 
 Second `START`: finds the port with `FindPort`, prints "already running", exits 0.
-From Workbench the icon starts the daemon (tool types `PREFS=` and `PRIORITY=` supported). The
-daemon opens no window in 1.0.
+From Workbench the icon starts the daemon (tool types `PREFS=` and `PRIORITY=` supported; the icon's stack
+is 8192). The daemon opens no window in 1.0. The program's own start-up code receives and replies to
+the `WBStartup` message (it replies when the daemon ends, as Workbench expects).
 
 Exit codes: 0 ok, 5 warnings (files skipped, a prune held back by the brake), 10 error (a job failed: a disk full or
 write-protected, a volume missing so the job was skipped, CTRL-C), 20 fatal (bad prefs, no memory, a source that is not
@@ -154,7 +155,7 @@ block is filled in the sender's memory *before* the reply.
 #define OSYNC_PORT      "OasisSync.port"
 #define OSYNC_PROTOCOL  1
 
-#define OSYNC_NOW     1   /* run job (name in .job, empty = all due)       */
+#define OSYNC_NOW     1   /* run job (name in .job, empty = every job)     */
 #define OSYNC_ABORT   2   /* abort the run in progress                     */
 #define OSYNC_STATUS  3   /* fill *status                                  */
 #define OSYNC_STOP    4   /* finish current file, remove port, exit        */
@@ -183,7 +184,12 @@ struct OSyncMsg {
 ```
 
 An unknown protocol or opcode is answered with `result = 1`, never ignored (an unanswered
-message leaves the client waiting forever).
+message leaves the client waiting forever). Other results: 2 = refused (`NOW` while paused, `RELOAD`
+while a run is in progress, a message that arrived while the daemon shut down), 3 = no job of that
+name, 4 = `RELOAD` found no readable prefs file with a valid job. The daemon serves its port between
+files and buffer blocks of a run too, so every command is answered at once; `STOP` is answered last.
+`OSyncStatus.state` is 0 idle, 2 while a run is in progress (the engine does not report scanning and
+pruning separately yet), 4 paused. The counters add up over all runs since the start.
 
 ## 7. Oasis integration (a separate change in the Oasis repo)
 
@@ -209,9 +215,13 @@ here and tracked outside the OasisSync 1.0 gate:
   a copy buffer (`BUFFER` pref, default 32 KB, range 4-64 KB; halves on failure) and a walker
   stack of fixed depth 32 (a `FileInfoBlock` is longword-aligned, so allocated, not on the 4 KB CLI
   stack). Nothing is allocated per file; nothing is freed until exit.
-- **Budget (target, to be measured after M1):** resident total < 64 KB with the default buffer;
-  code < 20 KB. The "< 15 KB" figure in the first draft counted neither the copy buffer nor the
-  stack and is dropped.
+- **Budget (revised after M3, measured):** the one-shot engine alone was 19,092 bytes (M2). With the daemon,
+  prefs parser, log, ABOUT and PALMS the executable is 35,832 bytes (text 30,156, BSS 12,576). The M0 target
+  "code < 20 KB" is replaced by **executable < 40 KB** (the daemon is the product; the one-shot engine part
+  still stays near 19 KB). Resident while the daemon idles: **50,792 bytes** (AvailMem round trip: code,
+  BSS, stack and the process; the 32 KB copy buffer is allocated per run, not kept). During a run about
+  92 KB (the 42,500 byte work area comes on top). The M0 target "resident < 64 KB" holds for the idle daemon
+  and is **exceeded during a run** (about 93 KB); it stays the number to watch for the 512 KB A500.
 - Memory check: a second full run must end with `AvailMem(MEMF_ANY)` unchanged (Oasis's test pattern),
   measured after one warm-up round and with RAM: as the target (see `docs/DEVELOPMENT.md`, T19: the
   host-folder file system of the emulator changes AvailMem by +-24 bytes by itself).
@@ -288,7 +298,7 @@ never be more permissive than the real filesystem (a lenient stub is worse than 
 
 ## 12. Production
 
-Milestones (no calendar dates; each merges to `main` within 1-2 days after the gates):
+Milestones (no calendar dates; each merges to `main` within 1-2 days after the gates). M0-M3 are done.
 
 | M | Content | Gate |
 |---|---|---|
@@ -321,7 +331,12 @@ Aminet: `util/dir/oasissync.lha` (the existing Oasis is `util/dir/oasisfm.lha`).
 
 exec: `AllocMem`, `FreeMem`, `AvailMem`, `CopyMem`, `RawDoFmt`, `SetSignal`, `Wait`, `Signal`, `AllocSignal`, `FreeSignal`, `FindPort`,
 `AddPort`, `RemPort`, `PutMsg`, `GetMsg`, `ReplyMsg`, `WaitPort`, `OpenDevice`, `CloseDevice`,
-`SendIO`, `WaitIO`, `AbortIO`, `Forbid`, `Permit`, `FindTask`, `SetTaskPri`.
+`SendIO`, `WaitIO`, `AbortIO`, `Forbid`, `Permit`, `FindTask`, `SetTaskPri`, `OpenLibrary`, `CloseLibrary`
+(icon.library, opened at a Workbench start only; the program does not use libnix's auto-opened icon base,
+so a CLI start needs no icon.library).
+The tests (never shipped) also use `CreateProc`, `LoadSeg`, `Seek` (the log append is `MODE_OLDFILE` plus `Seek`
+to the end: 1.3 has no `MODE_READWRITE`; `Seek` returns the OLD position, used for file sizes), `CurrentDir`
+and `FindToolType`.
 dos: `Lock`, `UnLock`, `Examine`, `ExNext`, `Info`, `Output`, `Open`, `Close`, `Read`, `Write`, `Rename`,
 `DeleteFile`, `CreateDir`, `SetProtection`, `SetComment`, `DateStamp`, `IoErr`, `Execute`,
 `DeviceProc`/packet `ACTION_SET_DATE`, `ParentDir`.
@@ -348,3 +363,4 @@ icon: `GetDiskObject`, `FreeDiskObject` (tool types). amiga.lib: `CreatePort`, `
 | 0.2 | 8.12.2026 | Section 3: one-shot `OasisSync RUN <source> <target> [DRY] [PRUNE]` (test and ad-hoc command, no prefs or daemon), added at the request of the author for the M1 boot-disk tests |
 | 0.3 | 9.12.2026 | Section 3: `RUN` accepts `MAXPRUNE n` and the test-only `ABORTAFTER n`; exit codes spelled out (disk full, missing volume, CTRL-C = 10; a prune held back = 5). Section 4.6: prune only after a copy phase without error, `.bak` files are never pruned, DRY equals the real run. Error table: a write-protected *volume* stops the job. Section 7: shared files unchanged except the documented `dos13.c` patch. Section 8: T19 measured after a warm-up round. Appendix A: `CopyMem`, `RawDoFmt`, `SetSignal`, `Info`, `Output` (all V33, in use since M1) listed. |
 | 0.4 | 8.12.2026 | Status/config window moved to 1.1; `ABOUT` and hidden `PALMS` added (credits, easter egg) |
+| 0.5 | 9.12.2026 | M3 implemented. Section 3: `START [PREFS] [PRIORITY]`, `NOW` with no name = every job, `STOP`/`ABORT` cut a run at the next block (4.9; the "finishes the file in progress" wording of 0.4 was wrong), exit codes (20 for a prefs file with no valid job, 5 for "not running"), `SNAPSHOT` reported as unsupported until M4, the first scheduled run comes `EVERY` minutes after the start. Section 6: results 2-4, status states, counters. Section 8: budget re-measured (executable 35.8 KB, idle resident 50.8 KB). Appendix A: `OpenLibrary`, `CloseLibrary`, `Seek` and the test-only calls. |

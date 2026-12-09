@@ -9,7 +9,7 @@
   Freeware by Paul Seibert &middot; &copy; 2026 Desert Palms Software
 </p>
 
-> **Status: specified, not yet implemented.** The contract is [docs/SPEC.md](docs/SPEC.md).
+> **Status: milestone 3 of 5 (engine and daemon work; snapshot, release packaging and the Oasis hook are still to do).** The contract is [docs/SPEC.md](docs/SPEC.md).
 > Nothing below has been built or measured yet; the README will be rewritten with screenshots,
 > measured sizes and download links when 1.0 ships.
 

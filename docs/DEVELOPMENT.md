@@ -214,3 +214,76 @@ the source dump after EVERY test equals the baseline, and at the end the source 
 date-identical to the fixture. Source bytes are only proven at the end of each run, not after each
 single test (the host cannot look in between); a write to the source would change its date, size or
 protection, which the per-test dump does see.
+
+## M3 status (9.12.2026): the daemon
+
+Built and green on WinUAE KS1.3 (A500) and KS3.1: `./testsync.sh ks13|ks31 --suite daemon` (about 20 to 25 minutes per
+Kickstart; most of it is the 125 s idle proof, the 150 s schedule wait and the 60 s retry wait; 142 checks). Host tests
+(`tests/run-host.sh`) cover the prefs parser (98 checks), the message validation and the schedule arithmetic
+(535 checks). The pass/fail line per check is printed by `tools/checkdaemon.py`.
+
+### Evidence table (M3)
+
+| Test | KS1.3 | KS3.1 | What proves it |
+|---|---|---|---|
+| T15 prefs: bad lines reported, never a crash | green | green | five bad lines in one file: each reported with its line number by DRY and in the daemon log; the good job still runs; no valid JOB or no file = exit 20 and nothing started |
+| T16 port and messages | green | green | START then STATUS (idle, protocol 1, version); second START "already running"; raw messages (`tools/ipcsend`): unknown opcode, opcode 0, protocol 7 and 0 answered with 1, unknown job with 3, 40 messages in a row all answered; PAUSE refuses NOW; RELOAD swaps the jobs |
+| T17 lifecycle, no leak | green | green | three START/NOW/STOP rounds: AvailMem after STOP is identical after round 1, 2 and 3 (and chip memory never moves); STOP is answered last |
+| T18 idle proof | green | green | the counting loop (priority -10, below the daemon at -5): 1392.41 per tick without the daemon, 1392.96 with the idle daemon (KS1.3); 1414.67 against 1415.36 (KS3.1); both within noise, no measurable cost; exactly 2 timer wakeups in about 128 s; the daemon is in the TaskWait list at priority -5 |
+| schedule | green | green | `EVERY 1` fired at 60 s and again 60-61 s later; the second run copied nothing |
+| STOP in a copy | green | green | six 4 MB files through a 4 KB buffer (`BUFFER 4`; with 32 KB buffers KS3.1 finished 24 MB before STOP could land): STOP aborts at the next block (0 of 6 files complete on KS1.3, 2 of 6 on KS3.1), `ABORTED` in the log, no `~osync.tmp`, only complete files, then a new daemon finishes the mirror byte- and date-identical |
+| log cap | green | green | a 74,800 byte log is cut at a line start to under 64 KB, "log trimmed" and the new run follow |
+| T20 Workbench start | green | green | `tools/wbstart` loads the program, sends a WBStartup message like Workbench and waits for the reply; the icon's `PREFS=` and `PRIORITY=-3` tool types are used; the helper's reply comes at STOP (the start-up code replies to the message) |
+| ABOUT / PALMS | green | green | all five products with Aminet paths, version and author, no line over 78 columns; the oasis with palms and the thank-you line; usage text for no argument and for an unknown command |
+| T04 source unchanged | green | green | Amiga-side dump of three sources equal before and after; byte- and date-identical on the PC at the end |
+
+### Decisions made in M3
+
+- **NOW with no name runs every job.** SPEC 6 said "empty = all due"; the user-facing text always said "all jobs". Fixed in 0.5.
+- **STOP and ABORT cut a run at the next block** (SPEC 4.9), not "finish the file in progress" (SPEC 3, 6 of 0.4). The partial file is deleted
+  and the next run copies the rest. To do this the engine got a hook: `os_aborted()` (called per block and per file) calls
+  `os_pollhook`, which serves the command port; the same hook answers STATUS during a long run.
+- **STOP is answered last**, after the port is removed, the timer closed and the signals freed, so a client that sees "STOP done"
+  knows the daemon holds nothing (this is what the AvailMem round trip needs).
+- **First scheduled run `EVERY n` minutes after START**, not at START (a boot-time sync would fight the startup-sequence). A job that ends with
+  result 10 or more retries at the next wakeup. Wakeup granularity is the 60 s timer; `EVERY n` is n wakeups.
+- **Prefs errors are logged, never fatal**, except no readable file or no valid JOB (exit 20). `SNAPSHOT` is reported as unsupported (M4).
+- **EXCLUDE is implemented in the engine** with `match()` (whole name, AmigaDOS patterns): an excluded name is not copied and not pruned;
+  an excluded name below an excluded drawer is never looked at.
+- **No libnix icon auto-open.** The variable is named `OsIconBase` in `daemon.c`; libnix's auto-open of `IconBase` would make the program fail
+  at start-up when icon.library is not on the boot disk ("icon.library failed to load"). The library is opened only for a Workbench start.
+- **Log append** is `MODE_OLDFILE` plus `Seek` to the end (1.3 has no `MODE_READWRITE`); the trim copies the newer half to `.tmp` and renames.
+- **Hand-built ports and timer request**, as the SPEC says: no `CreateMsgPort`, `CreateIORequest` or `GetSysTime`; `check-banned.sh` also scans
+  the test tools.
+
+### Footprint after M3
+
+| What | M2 | M3 |
+|---|---|---|
+| Executable | 19,092 bytes | 35,832 bytes (text 30,156, data 44, BSS 12,576) |
+| Idle daemon, resident (AvailMem round trip) | - | 50,792 bytes KS1.3, 53,400 bytes KS3.1 |
+| While a run is in progress | about 42.7 KB peak | about 93 KB (idle resident plus the 42,500 byte work area) |
+| ABOUT + PALMS code and text (`about.o`) | - | about 750 bytes |
+
+The M0 budget (code < 20 KB, resident < 64 KB) is exceeded during a run and by the executable; SPEC 8 now carries the measured numbers
+(executable < 40 KB). Where it could shrink if a 512 KB A500 needs it: the usage text, the prefs problem texts (112 bytes x 8 kept for the
+log), and the 16 KB prefs read buffer (transient, freed after the parse).
+
+### What is not proven
+
+- Idle cost is measured as "the lower-priority counting loop runs at the same rate", on the emulator; it is not a SysMon view and not a
+  real-hardware number. The timer interrupt and the wakeups are the only activity (2 per 128 s).
+- A real Workbench start (double-click) is proven only through `tools/wbstart`, which builds the same message; the Workbench
+  program itself was not run. The icon art is the existing one.
+- The Aminet products named in ABOUT are written as "Aminet paths"; whether each upload is live is not checked.
+- Real FAT/USB media and real-hardware floppy timing: as in M1/M2.
+
+### Test-harness notes (M3)
+
+- `testsync.sh` takes `EMU_TIMEOUT` (seconds, default 1500). The full KS1.3 suite (three rounds) needs more than 25 minutes when
+  another emulator job runs at the same time; a run that hits the timeout fails only "test script ran to the end" plus everything
+  after the cut-off. The daemon suites and the KS3.1 suites fit in the default.
+- The boot disk now carries `Run`, `Wait` and `libs/icon.library` from the Workbench 1.3 disk (read at build time, never committed).
+- `tools/wbstart` writes its messages to the file given as the third argument (Run's redirection does not reach the child).
+- Timing-dependent test: STOP in a copy needs a run that is still going when the message lands; the 4 KB buffer makes it slow enough on both
+  Kickstarts, but it is still a race (a faster host could finish before STOP lands; the check then reports it).

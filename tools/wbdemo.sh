@@ -31,31 +31,42 @@ R=build/wbd/root
 # window and icon places (Workbench screen pixels): the disk icon top right, the drawer icon in the disk window, the tool
 # icon in the drawer window; wbclick aims at the middle of each icon (window left + 4, top + 11 for the title bar)
 python3 tools/mkicon.py --disk --pos 560 20 --window 20 30 360 130 art/drawer.txt $R/Disk.info
-python3 tools/mkicon.py --drawer --pos 20 10 --window 60 60 360 120 art/drawer.txt $R/OasisSync.info
+python3 tools/mkicon.py --drawer --pos 20 10 --window 60 60 480 140 art/drawer.txt $R/OasisSync.info
 python3 tools/mkicon.py --tooltype 'PREFS=S:OasisSync.prefs' --tooltype 'PRIORITY=-5' --pos 20 10 art/icon.txt $R/OasisSync/OasisSync.info 8192
-python3 tools/mkicon.py --project SYS:Utilities/More --pos 110 10 art/readme-icon.txt $R/OasisSync/OasisSync.readme.info
-python3 tools/mkicon.py --project SYS:Utilities/More --pos 200 10 art/prefs-icon.txt $R/OasisSync/OasisSync.prefs.info
+python3 tools/mkicon.py --project SYS:Utilities/More --pos 170 10 art/readme-icon.txt $R/OasisSync/OasisSync.readme.info
+python3 tools/mkicon.py --project SYS:Utilities/More --pos 320 10 art/prefs-icon.txt $R/OasisSync/OasisSync.prefs.info
 python3 tools/mkicon.py --drawer --pos 20 60 --window 60 60 300 100 art/drawer.txt $R/OasisSync/WBStartup.info
 cp build/wbclick $R/wbclick
 cp build/oasissync $R/oasissync-cli
-# clicks: the disk window is at 20,30, the drawer window at 60,60
-cat > $R/wbd-seq <<'EOF'
+# click places, as wbclick wants them. Measured with WBD_CAL=1 (a ladder of MOVEs, screenshots): the pointer tip lands
+# at (sent x + 64, sent y + 61) in the pixels of the WinUAE window capture, 1:1. Step 1: the disk icon, 2: the drawer
+# in the disk window, 3: the tool in the drawer window. Override with WBD_C1..3="x y" while finding the places.
+C1=${WBD_C1:-"590 104"}
+C2=${WBD_C2:-"76 121"}
+C3=${WBD_C3:-"101 179"}
+if [ -n "${WBD_CAL:-}" ]; then   # calibration: only move the pointer along a ladder, 5 s apart (one screenshot each)
+  { echo "failat 21"; echo "wait 25"
+    for p in 100,100 100,200 100,300 100,400 300,100 300,200 300,300 300,400 500,200; do echo "DF1:wbclick MOVE ${p%,*} ${p#*,}"; echo "wait 5"; done
+    echo "echo >Work:os/out/wbd-done.txt done"; } > $R/wbd-seq
+else
+cat > $R/wbd-seq <<EOF
 failat 21
 echo >Work:os/out/wbd-start.txt "wbd start"
 wait 25
 DF1:wbclick MOVE 300 100
 wait 2
-DF1:wbclick DOUBLE 576 39
+DF1:wbclick DOUBLE $C1
 wait 6
-DF1:wbclick DOUBLE 60 59
+DF1:wbclick DOUBLE $C2
 wait 6
-DF1:wbclick DOUBLE 100 89
+DF1:wbclick DOUBLE $C3
 wait 12
 DF1:oasissync-cli >Work:os/out/wbd-status.txt STATUS
 newcli "CON:20/150/600/90/OasisSync" from DF1:wbd-cli
 wait 8
 echo >Work:os/out/wbd-done.txt "done"
 EOF
+fi
 cat > $R/wbd-cli <<'EOF'
 DF1:oasissync-cli STATUS
 EOF

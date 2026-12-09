@@ -117,8 +117,8 @@ def dm_fixture(root, man):
             n += 1
             write(os.path.join(dm, name, rel), data, BASE + 5000 + n * 37)
             man['dm'][name][rel] = {'size': len(data), 'sha': sha(data), 'mtime': BASE + 5000 + n * 37}
-    # six 4 MB files: the host folder copies about 4 MB a second, so STOP lands inside the run (the five 120 KB
-    # files of src8 were done in under a second)
+    # six 4 MB files copied through a 4 KB buffer (BUFFER 4 in big.prefs): thousands of blocks, so STOP lands inside the
+    # run on KS1.3 and on the faster KS3.1 (32 KB buffers finished 24 MB in about 2 s there)
     man['dm']['srcbig'] = {}
     for i in range(1, 7):
         data = random.Random('big%d' % i).randbytes(4 * 1024 * 1024)
@@ -157,7 +157,7 @@ def dm_fixture(root, man):
     prefs('none.prefs', '; nothing to do here\nBUFFER 32\n')
     prefs('idle.prefs', 'JOB "Idle" SOURCE "%s/src2" TARGET "%s/ridle/i"\nLOG "Work:os/out/dm-idle.log"\n' % (D, D))
     prefs('sched.prefs', 'JOB "Tick" SOURCE "%s/src2" TARGET "%s/rsched/t" EVERY 1\nEXCLUDE #?.tmp\nLOG "Work:os/out/dm-sched.log"\n' % (D, D))
-    prefs('big.prefs', 'JOB "Big" SOURCE "%s/srcbig" TARGET "%s/rbig/big"\nLOG "Work:os/out/dm-big.log"\n' % (D, D))
+    prefs('big.prefs', 'JOB "Big" SOURCE "%s/srcbig" TARGET "%s/rbig/big"\nBUFFER 4\nLOG "Work:os/out/dm-big.log"\n' % (D, D))
     prefs('trim.prefs', 'JOB "Trim" SOURCE "%s/src2" TARGET "%s/rtrim/t"\nLOG "%s/trim/trim.log"\n' % (D, D, D))
     prefs('wb.prefs', 'JOB "WB" SOURCE "%s/src2" TARGET "%s/rwb/w"\nLOG "Work:os/out/dm-wb.log"\n' % (D, D))
     os.makedirs(os.path.join(dm, 'wb'))

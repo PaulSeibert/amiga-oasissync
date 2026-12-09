@@ -236,7 +236,7 @@ def daemon():
     bg('big.prefs')
     wait(2)
     sync('big2-now', 'NOW')
-    wait(25)
+    wait(60)
     sync('big2-status', 'STATUS')
     sync('big2-stop', 'STOP')
     wait(2)

@@ -119,7 +119,7 @@ done
 # one emulator job at a time, always behind the shared lock (another agent uses the emulator too)
 rc=0
 flock "$LOCK" powershell.exe -NoProfile -ExecutionPolicy Bypass -File 'J:\amiga\play\oasissync\emu-run.ps1' \
-  -Config "J:\\amiga\\play\\oasissync\\os-$KICK.uae" -Done 'J:\amiga\share\os\out\done.txt' -Timeout 1500 || rc=$?
+  -Config "J:\\amiga\\play\\oasissync\\os-$KICK.uae" -Done 'J:\amiga\share\os\out\done.txt' -Timeout "${EMU_TIMEOUT:-1500}" || rc=$?
 [ $rc = 0 ] || echo "emulator run ended with status $rc (no done.txt = the test disk did not finish)"
 
 # results are written to a temporary directory and then moved into place, never into tracked files

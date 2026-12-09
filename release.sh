@@ -62,4 +62,4 @@ rm -rf dist/stage
 cp OasisSync.readme dist/$NAME.readme
 echo "Short: length $(awk '/^Short:/{sub(/^Short: */,""); print length}' OasisSync.readme) (max 40)"
 ls -l dist
-tests/check-release.sh
+bash tests/check-release.sh

@@ -287,3 +287,5 @@ log), and the 16 KB prefs read buffer (transient, freed after the parse).
 - `tools/wbstart` writes its messages to the file given as the third argument (Run's redirection does not reach the child).
 - Timing-dependent test: STOP in a copy needs a run that is still going when the message lands; the 4 KB buffer makes it slow enough on both
   Kickstarts, but it is still a race (a faster host could finish before STOP lands; the check then reports it).
+- The full suite on KS1.3 with three rounds took more than 80 minutes while another emulator job ran (it was cut by `EMU_TIMEOUT=4800` in round 3);
+  `./testsync.sh ks13 --rounds 1,2` is the regression run used for M3 (about 40 minutes); KS3.1 runs all three rounds inside 25 minutes.

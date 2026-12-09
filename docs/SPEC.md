@@ -24,7 +24,9 @@ In scope for 1.0: one-way mirror jobs, an opt-in prune, a log, a command port, c
 control, an optional LhA snapshot (using the user's own LhA), the Oasis menu hook (section 7).
 
 Out of scope for 1.0 (documented, not built): two-way sync, a native LhA writer, a configuration
-GUI, network or FTP targets, file-content diffing, versioned history beyond one `.bak` copy.
+GUI (an Intuition status/config window is planned for **1.1**, decided by Paul 8.12.2026: job list,
+state, counters, log tail and Mirror now / Pause / Abort gadgets, plain V33 gadgets, talking to the daemon
+over `OasisSync.port`; 1.0 stays the safe core), network or FTP targets, file-content diffing, versioned history beyond one `.bak` copy.
 
 What it is **not**: a raw-block copier. It reads and writes through AmigaDOS (`Examine`/`ExNext`,
 `Open`/`Read`/`Write`), so it works on OFS, FFS, RAM:, CrossDOS/FAT volumes and anything else with
@@ -50,6 +52,8 @@ One program, `OasisSync`, in four roles:
 | `OasisSync NOW [job]` | Ask the running daemon to run a job now. If no daemon is running, run it once in the foreground and exit. |
 | `OasisSync DRY [job]` | Report what a run *would* copy, replace, skip and prune; change nothing. Works with or without a daemon. |
 | `OasisSync STATUS` / `PAUSE` / `RESUME` / `ABORT` / `RELOAD` / `STOP` | Control the daemon through its port. `STOP` finishes the file in progress, removes the port and exits. |
+| `OasisSync ABOUT` | Prints the version, credits and the "More from Desert Palms Software" list, then exits. No daemon needed. |
+| `OasisSync PALMS` | Hidden easter egg: an ASCII oasis with palm trees and a thank-you line. Under 1 KB of code and text; never touches the sync engine. |
 | `OasisSync RUN <source> <target> [DRY] [PRUNE [MAXPRUNE n]]` | One-shot, ad-hoc mirror of one drawer into another, in the foreground, without prefs, daemon or port: defaults for everything (buffer 32 KB, `TOLERANCE` 2 s, `BACKUP` on, no `EXCLUDE`). It runs the same engine as a job, so it is also the test command of the boot-disk tests (section 11). `DRY` reports and changes nothing; `PRUNE` and `MAXPRUNE n` (percent, 0-100, default 10) are the job keywords of section 4.6. A test-only keyword `ABORTAFTER n` raises CTRL-C after the n-th buffer block, so the abort test (T09) is repeatable without a keyboard; it is not for daily use. Exit codes as below. |
 
 Second `START`: finds the port with `FindPort`, prints "already running", exits 0.
@@ -292,7 +296,7 @@ Milestones (no calendar dates; each merges to `main` within 1-2 days after the g
 | M1 | Walker + decision + safe copy/replace (T01-T06, T10) | tests green on KS1.3 + 3.1; footprint measured |
 | M2 | Errors, abort, DRY, prune (T07-T09, T11-T14) | green; memory test T19 |
 | M3 | Daemon: port, timer, prefs, log, WB/CLI start (T15-T18, T20) | green; idle proof T18 |
-| M4 | Snapshot via LhA, icons, README, `.readme`, release.sh | gates + Aminet checks |
+| M4 | Snapshot via LhA, icons, README, `.readme`, release.sh | gates + Aminet checks; `ABOUT` and `PALMS` (credits, easter egg) |
 | M5 | Oasis 1.1 hook (T22) | Oasis gates |
 
 Acceptance for 1.0: all tests green on KS1.3 and KS3.1 presets; footprint and copy throughput
@@ -343,3 +347,4 @@ icon: `GetDiskObject`, `FreeDiskObject` (tool types). amiga.lib: `CreatePort`, `
 | 0.1 | 8.12.2026 | First specification |
 | 0.2 | 8.12.2026 | Section 3: one-shot `OasisSync RUN <source> <target> [DRY] [PRUNE]` (test and ad-hoc command, no prefs or daemon), added at the request of the author for the M1 boot-disk tests |
 | 0.3 | 9.12.2026 | Section 3: `RUN` accepts `MAXPRUNE n` and the test-only `ABORTAFTER n`; exit codes spelled out (disk full, missing volume, CTRL-C = 10; a prune held back = 5). Section 4.6: prune only after a copy phase without error, `.bak` files are never pruned, DRY equals the real run. Error table: a write-protected *volume* stops the job. Section 7: shared files unchanged except the documented `dos13.c` patch. Section 8: T19 measured after a warm-up round. Appendix A: `CopyMem`, `RawDoFmt`, `SetSignal`, `Info`, `Output` (all V33, in use since M1) listed. |
+| 0.4 | 8.12.2026 | Status/config window moved to 1.1; `ABOUT` and hidden `PALMS` added (credits, easter egg) |

@@ -334,6 +334,9 @@ Version 1.0. Work in `src/snap.c` (+ `snapname.c`, pure), `src/daemon.c` (`say()
 - **Start-up errors without a console:** `Output()` is 0 when Workbench starts the program. `say()` then appends to the prefs' `LOG`, or to
   `RAM:OasisSync.log` when no prefs were read; the prefs problems collected so far are flushed with it (`flush_fatal()`), once each, time-stamped
   like every log line.
+- **`$VER` was missing from the M3 binary** (found by `tests/check-release.sh`): `--gc-sections` removes an unreferenced data section even
+  with `__attribute__((used))`, so `C:Version` and Oasis never saw a version. `main()` now reads the first character through a
+  `volatile` pointer (a plain read is folded away at compile time). The check greps the shipped binary for `$VER: OasisSync <version> `.
 - **Icons:** the 1.x icon format shows on every Workbench; on 2.0+ the four pens map to the Workbench palette (blue becomes grey, orange blue,
   as for the other DPS tools). Tool icon stack 8192, tool types `PREFS=S:OasisSync.prefs`, `PRIORITY=-5`; `WBStartup/OasisSync.info` also
   has `DONOTWAIT`. Positions are not stored (Workbench places the icons). The readme and the example prefs have project icons (default tool
@@ -345,11 +348,11 @@ Version 1.0. Work in `src/snap.c` (+ `snapname.c`, pure), `src/daemon.c` (`say()
 
 | | M3 | M4 |
 |---|---|---|
-| Executable | 35,832 bytes | 42,220 bytes (text 35,632, data 44, BSS 17,808) |
+| Executable | 35,832 bytes | 42,328 bytes (text 35,736, data 44, BSS 17,808) |
 | Idle daemon, resident (AvailMem round trip) | 50,792 bytes KS1.3, 53,400 KS3.1 | 61,496 bytes KS1.3, 64,104 KS3.1 |
 | While a run is in progress | about 93 KB | about 104 KB (idle plus the 42,500 byte work area; derived, not dumped) |
 
-SPEC section 8 asked for an executable under 40 KB; it is 42.2 KB now (+6.4 KB: the snapshot, the names, the start-up error path, the new texts,
+SPEC section 8 asked for an executable under 40 KB; it is 42.3 KB now (+6.5 KB: the snapshot, the names, the start-up error path, the new texts,
 about 1.7 KB of static buffers plus 5 KB more BSS in total). Not shrunk; SPEC 8 now says "executable < 44 KB" and records the idle numbers
 (61,496 bytes on 1.3 and 64,104 on 3.1, both under the 64 KB target; the run peak is over it). Not measured on a 512 KB machine.
 

@@ -223,9 +223,9 @@ here and tracked outside the OasisSync 1.0 gate:
   stack of fixed depth 32 (a `FileInfoBlock` is longword-aligned, so allocated, not on the 4 KB CLI
   stack). Nothing is allocated per file; nothing is freed until exit.
 - **Budget (revised after M4, measured 9.12.2026):** the one-shot engine alone was 19,092 bytes (M2); with the daemon it was
-  35,832 bytes (M3). With the snapshot, the start-up error log and the script start the executable is **42,220 bytes** (text 35,632,
+  35,832 bytes (M3). With the snapshot, the start-up error log and the script start the executable is **42,328 bytes** (text 35,736,
   data 44, BSS 17,808; `ls` and `m68k-amigaos-size`). The M0 target "code < 20 KB" was replaced after M3 by "executable < 40 KB"; that
-  is **exceeded by 2.2 KB** and is now **executable < 44 KB** (the daemon is the product; the one-shot engine part still stays near
+  is **exceeded by 2.3 KB** and is now **executable < 44 KB** (the daemon is the product; the one-shot engine part still stays near
   19 KB). Resident while the daemon idles: **61,496 bytes on KS1.3, 64,104 bytes on KS3.1** (AvailMem round trip: code, BSS, stack and
   the process; the 32 KB copy buffer is allocated per run, not kept). During a run about 104 KB (the 42,500 byte work area comes on
   top). The M0 target "resident < 64 KB" (65,536) holds for the idle daemon on both and is **exceeded during a run**; it stays the

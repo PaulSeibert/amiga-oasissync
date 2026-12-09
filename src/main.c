@@ -15,8 +15,15 @@
 #include "about.h"
 #include "daemon.h"
 
+/* the AmigaOS version string (C:Version, Oasis). It must be referenced from code: --gc-sections drops an unused data
+ * section even with __attribute__((used)), and M3 shipped without it (found by tests/check-release.sh). */
 static const char version[] __attribute__((used)) =
     "$VER: OasisSync " OSYNC_VER " (" OSYNC_DATE ") " OSYNC_COPY;
+static char first_version_char(void)
+{
+    const volatile char *p = version;               /* volatile: the compiler may not fold the test away */
+    return p[0];
+}
 
 static void say(const char *s)
 {
@@ -107,6 +114,8 @@ int main(int argc, char **argv)
     const char *cmd, *prefs = 0, *job = 0;
     int i, op, prio = DM_NOPRIO;
 
+    if (!first_version_char())
+        return 20;
     if (argc == 0)                                      /* started from Workbench: argv is the WBStartup message */
         return daemon_wb(argv);
     if (argc < 2 || argv[1][0] == '?') {

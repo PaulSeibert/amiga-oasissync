@@ -42,7 +42,7 @@ text'
   printf '%s\nthis line is long %s\n' "$good" "$(printf 'x%.0s' $(seq 1 70))" > "$t/long-line"
   printf '%s\r\n' "$good" > "$t/crlf"
   printf '%s\n[DRAFT: x]\n' "$good" > "$t/draft"
-  printf '%s\n' "$good" | sed 's/<your@email.here>/someone@example.org/' > "$t/email"
+  printf '%s\n' "$good" | sed "s/<your@email.here>/someone$(printf @)example.org/" > "$t/email"
   printf '%s\n' "$good" | sed '1d' > "$t/short-missing"
   out=$(readme_checks "$t/good" 2>&1); echo "$out" | grep -q FAIL && { echo "FAIL selftest: the good readme was refused"; echo "$out"; exit 1; }
   for bad in long-short long-line crlf draft email short-missing; do
@@ -68,7 +68,7 @@ done
 if grep -i -E '\.(rom|adf|dms|adz)$|kickstart|workbench|\.library|ram-handler' "$lst" | grep -q .; then
   fail "the archive lists a ROM, disk image or Workbench file: $(grep -i -E '\.(rom|adf|dms|adz)$|kickstart|workbench|\.library|ram-handler' "$lst" | head -3)"
 else pass "no ROM, ADF or Workbench file in the archive"; fi
-n=$(grep -c -E '^ *[0-9]+ +[0-9]+ +[0-9.]+% ' "$lst" || true)
+n=$(sed -n 's/^ *Total *\([0-9]*\) files.*/\1/p' "$lst")
 pass "archive has $n files (lha -l: $(tail -n 1 "$lst" | sed 's/  */ /g'))"
 sz=$(stat -c %s docs/media/Screenshot.png)
 if head -c 4 docs/media/Screenshot.png | grep -q PNG; then pass "Screenshot.png is a PNG"; else fail "Screenshot.png is not a PNG"; fi

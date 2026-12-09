@@ -1,4 +1,4 @@
-# Rubik drawer icon, 32x17: a filing drawer.
+# OasisSync drawer icon, 32x17: a filing drawer.
 # . blue  W white  K black  O orange
 ..WWWWWWWWWWWWWWWWWWWWWWWWWWWW..
 .WKKKKKKKKKKKKKKKKKKKKKKKKKKKKW.

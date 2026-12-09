@@ -26,9 +26,10 @@ while read -r sum file flag; do
     t=$(mktemp -d)
     mkdir -p "$t/src"
     cp "$OASIS_SRC/$file" "$t/src/$file"
-    awk '/^```diff/{on=1;next} /^```/{on=0} on' docs/OASIS-PATCH.md > "$t/patch.diff"
+    awk '/^```diff$/{on=1;next} /^```/{on=0} on' docs/OASIS-PATCH.md > "$t/patch.diff"
+    awk '/^```diffmark$/{on=1;next} /^```/{on=0} on' docs/OASIS-PATCH.md > "$t/mark.diff"
     if [ ! -s "$t/patch.diff" ]; then echo "FAIL docs/OASIS-PATCH.md has no diff block"; rc=1
-    elif ! (cd "$t" && patch -s -p1 < patch.diff); then echo "FAIL the patch in docs/OASIS-PATCH.md does not apply to Oasis's $file"; rc=1
+    elif ! (cd "$t" && patch -s -p1 < patch.diff && { [ ! -s mark.diff ] || patch -s -p1 < mark.diff; }); then echo "FAIL the patch in docs/OASIS-PATCH.md does not apply to Oasis's $file"; rc=1
     elif [ "$(sha256sum "$t/src/$file" | cut -d' ' -f1)" = "$have" ]; then echo "PASS src/$file equals Oasis's $file plus docs/OASIS-PATCH.md"
     else echo "FAIL src/$file differs from Oasis's $file plus the documented patch"; rc=1; fi
     rm -rf "$t"

@@ -224,10 +224,10 @@ def main():
                  'backup': {'sub/a.txt': 'sub/a.txt.bak'}}
     T['t13b'] = {'src': '', 'actions': copyall({'readme.txt': 'skip'}), 'result': 5, 'prune': [],
                  'prune_line': [5, 33, 10, 'SKIPPED']}
+    for t in ('t09a', 't09b', 't14', 't19a'):
+        T[t] = {'src': '', 'actions': {}}
     for t in TESTS:
         T[t]['plant'] = plants[t]
-    for t in ('t09a', 't09b', 't14', 't19a'):
-        T[t] = {'src': '', 'actions': {}, 'plant': {}}
 
     if '--perf' in argv:
         ps = os.path.join(root, 'perf', 'src')

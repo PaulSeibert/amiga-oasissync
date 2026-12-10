@@ -309,6 +309,7 @@ Version 1.0. Work in `src/snap.c` (+ `snapname.c`, pure), `src/daemon.c` (`say()
 | T24 icons on a real Workbench, double-click | pass | pass | 9.12.2026 | `tools/wbdemo.sh`; disk, drawer and tool opened by injected clicks; daemon started from the tool icon with its `PREFS=` tool type, log shows START and SETUP, `STATUS` answered |
 | T25 start-up errors without a console | pass | pass | 9.12.2026 | `wbstart` runs in the snap suite: missing prefs file goes to `RAM:OasisSync.log`, a prefs file without a JOB goes to its LOG |
 | daemon suite (`--suite daemon`), version 1.0 | 142/142 (first run void: the emulator ended before the script finished, unexplained; rerun clean) | 142/142 (first run 140/142: AvailMem 512 bytes lower in round 3, the known file-system buffer effect of T19; the rerun is equal in all three rounds) | 9.12.2026 | |
+| daemon suite, ten rounds (`--rounds 10`) | 284/284, AvailMem flat from round 1 | run B 284/284; run A 283/284 (superseded idle-reading check, see below) | 9.12.2026 | one-off OS buffer, not a leak; a 32 byte/round leaking build is red |
 | full suite (T01-T14 T19a ...) | 446 checks, 0 failed (rounds 1-2) | 666 checks, 0 failed (3 rounds) | 9.12.2026 | KS1.3: rounds 1 and 2 (as for M3) |
 | `tests/check-release.sh` | pass (self-test plants 6 bad readmes, all refused) | | 9.12.2026 | listing, readme, version, no ROM/ADF, audit |
 
@@ -364,8 +365,45 @@ readings and does not repeat in a later round). The M3 `main` binary under the s
 already gone before round 1 (794,496 after STOP in all three rounds against 795,008 in the passing M4 run): the same one-off 512 byte
 file-system buffer of the OS as in M2 (T19 above), landing in a different round from run to run. The second M3 run on KS3.1 showed it again with the old binary: after STOP 795,008 in
 round 1, 794,496 in rounds 2 and 3, and the daemon-running figure 512 lower in round 3 (the same T19 check failed there too, so the effect predates M4). The snapshot suite (three rounds, daemon
-start, snapshot through `Execute`, STOP) and the full suite (three rounds) are equal on KS3.1 in every run. Not closed with certainty: three
-rounds cannot tell a one-off buffer from a 512 byte leak per two cycles. A longer loop (ten rounds) on KS3.1 would; nobody has run it.
+start, snapshot through `Execute`, STOP) and the full suite (three rounds) are equal on KS3.1 in every run. Three rounds cannot tell a one-off buffer from a 512 byte leak per two cycles, so the ten-round loop below was run (closed there).
+
+#### Ten rounds: a one-off OS buffer, not a leak (closed 9.12.2026)
+
+`./testsync.sh ks13|ks31 --suite daemon --rounds 10` (default stays 3; a plain number N = N START/NOW/PAUSE/STOP rounds, the fixture, the
+boot script and `tools/checkdaemon.py --rounds N` all follow it). AvailMem total in bytes, `CMD MEM` after each round:
+
+| Run | After STOP, rounds 1 to 10 | Daemon idling (before STOP), rounds 1 to 10 |
+|---|---|---|
+| KS3.1 run A | 1,789,288, then 1,788,776 in rounds 2-10 | 1,725,104; 1,725,080; then 1,724,568 in rounds 3-10 |
+| KS3.1 run B | 1,788,776 in all ten rounds | 1,724,592; then 1,724,568 in rounds 2-10 |
+| KS1.3 | 745,408 in all ten rounds | 683,832; then 683,808 in rounds 2-10 |
+
+Chip memory never moves (994,280 on KS3.1 in every reading). KS3.1 run B and the KS1.3 run passed all 284 checks of the suite. KS3.1 run A
+passed 283 of 284: the one failure was my first version of the idle-reading check (it compared "after STOP minus idling" round by round, which
+moves by the 512 once; the check was replaced by the same flat-or-one-step rule on the idling series, which run A's numbers pass; evaluated offline on
+run A's dumps, not re-run in the emulator).
+The shape is the same everywhere: one step of exactly 512 bytes (KS3.1) or
+24 bytes (KS1.3, first use of the handler, as in T19 above) in the first one or two rounds, flat for the remaining eight or nine. Where the
+512 lands decides which reading shows it: run A lost it between round 1 and 2 after STOP (so the "running" reading of round 2 still had it,
+round 3 did not), run B had already lost it before round 1 (the buffer was taken in an earlier run's tail or at boot; the same as the M3 `main` binary showed). A leak would step every round or every second round; nothing here steps after round 3. So it is an OS file-system buffer
+of KS3.1 and not memory of ours.
+
+The rule that follows, in `tools/checkdaemon.py` (`leak_verdict`, `ONEOFF_STEP = 512`): round 1 is the warm-up and is not compared; from round 2 on
+the series of AvailMem after STOP (and of the idling reading) must be flat, or take **one** step of exactly 512 bytes and be flat before and after;
+chip memory must be flat. Anything else is red: a step of any other size (24 bytes), two steps, a step up and down again, growth every round.
+`python3 tools/checkdaemon.py --selftest` (also in `tests/run-host.sh`) proves the rule goes red on ten synthetic series (32 or 512 bytes per round,
+512 per second round, 24, 1024, up-and-down). The same rule with `ONEOFF_STEP = 0` made the two tolerated cases red first.
+
+Red on a real leaking build: `OSYNC_CFLAGS=-DOSYNC_LEAK_TEST=32 ./build.sh` leaks 32 bytes in `daemon_end` (test build, never released;
+build.sh now passes `OSYNC_CFLAGS` into the docker container, it was ignored before), run with `OSYNC_BIN_OVERRIDE` on KS3.1, six rounds:
+AvailMem after STOP 1,789,256; 1,789,224; 1,789,192; 1,789,160; 1,788,616; 1,788,584 (a 32 byte drop every round, plus the 512 byte buffer once):
+three checks FAILED (FAST, TOTAL, idling), chip passed. The normal build is green on the same suite.
+
+With three rounds the rule still catches a 24 or 32 byte leak (any step that is not exactly 512), but a 512 byte leak per round shows as
+"one 512 byte step" when only rounds 2 and 3 are compared: that case needs the ten-round run (or any run of five or more rounds).
+
+KS1.3 daemon suite once more (the one whose first run ended before its script finished, M4 table above): ten rounds, 284 checks, ALL PASSED, the
+emulator ran to `done.txt`. The early ending did not reproduce (one run of ten rounds, plus the clean rerun already in the table).
 
 ### What is not proven
 

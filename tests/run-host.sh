@@ -9,6 +9,7 @@
 #   errmap    error number -> action table of SPEC section 4 (tests/test_errmap.c)
 #   prefs     the S:OasisSync.prefs parser, T15 (tests/test_prefs.c) and the shipped example file
 #   snap      the snapshot's names, dating, inside-the-target test, LhA command line (tests/test_snap.c)
+#   leak      the T19 ten-round AvailMem rule can go red (tools/checkdaemon.py --selftest)
 #   proto     IPC validation, command words and schedule arithmetic, T16 T18 (tests/test_proto.c)
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -32,6 +33,8 @@ echo "== shared"
 tests/check-shared.sh || rc=1
 echo "== errors (T21)"
 python3 tests/check-errors.py && python3 tests/check-errors.py --selftest || rc=1
+echo "== leak rule selftest (T19 over N rounds)"
+python3 tools/checkdaemon.py --selftest || rc=1
 echo "== banned calls"
 tests/check-banned.sh --selftest && tests/check-banned.sh || rc=1
 [ $rc = 0 ] && echo "HOST TESTS PASSED" || echo "HOST TESTS FAILED"
